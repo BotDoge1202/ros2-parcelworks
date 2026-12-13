@@ -20,6 +20,7 @@ jobs:
           colcon test --packages-select parcelworks --event-handlers console_direct+
           colcon test-result --verbose
           ros2 run parcelworks benchmark
+          python3 tools/render.py --check
       - name: Verify topics and services across processes
         run: |
           source /opt/ros/jazzy/setup.bash

@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Parcelworks — ROS 2 dispatch replay</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--bg:#09131e;--ink:#f4f8fa;--muted:#a7bacb;--mint:#61e5bf;--line:#293d50}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:1160px;padding:26px;margin:auto}
+header,.line,.legend,.controls,.metrics,.tag{display:flex;align-items:center;gap:14px}
+header,.line,.metrics{justify-content:space-between}
+header{border-bottom:1px solid var(--line);padding-bottom:20px}
+.tag,b,.mono,output{font:600 13px ui-monospace,monospace;letter-spacing:.04em}
+.tag{color:var(--mint);text-transform:uppercase}
+a{color:var(--ink);font-size:14px;text-underline-offset:5px}
+h1,h2,p{margin:0}
+h1{font-size:clamp(38px,6vw,64px);letter-spacing:-.055em;line-height:1.15;margin-top:24px}
+h2{font-size:19px;letter-spacing:-.02em}
+p,.legend{color:var(--muted)}
+.intro{margin:6px 0 24px}
+.workspace{display:grid;grid-template-columns:minmax(0,2fr) minmax(290px,1fr);gap:24px}
+.panel{background:#101f2c;border:1px solid var(--line);border-radius:18px;padding:18px}
+.map{padding:0 4px 18px;align-self:start}
+.map svg{width:100%;display:block}
+.legend{justify-content:center;font-size:13px;gap:20px;flex-wrap:wrap}
+.legend span{white-space:nowrap}
+.legend b{color:var(--mint);font-size:18px;vertical-align:middle}
+button{font:inherit;font-weight:600;font-size:14px;color:inherit;border-radius:9px;border:1px solid #466076;background:transparent;cursor:pointer;padding:10px 15px}
+button:hover{border-color:var(--mint)}
+button[aria-pressed=true],#play{background:var(--mint);color:var(--bg);border-color:transparent}
+:focus-visible{outline:3px solid #ffb760;outline-offset:3px}
+.controls{margin:19px 0 0}
+input{flex:1;min-width:30px;accent-color:var(--mint);cursor:pointer}
+output{white-space:nowrap}
+.switch{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:13px 0 22px}
+.metrics{padding:18px 0;border-block:1px solid var(--line);margin-bottom:22px}
+.metrics strong{display:block;font-size:26px;letter-spacing:-.04em}
+small{color:var(--muted);font-size:13px}
+.row{margin-top:16px}
+.row b{background:var(--color);color:#09131e;border-radius:5px;padding:4px 6px;margin-right:8px}
+.row .line{font-size:15px;gap:4px}
+.status{color:var(--color);font-size:13px}
+progress{display:block;width:100%;height:6px;border:0;accent-color:var(--color);margin-top:7px;border-radius:6px;overflow:hidden;background:#263c4d}
+progress::-webkit-progress-bar{background:#263c4d}
+progress::-webkit-progress-value{background:var(--color)}
+#insight{font-size:14px;margin:22px 0 0;padding:14px;border-radius:10px;background:#0a1722;border-left:3px solid #ffb760}
+footer{color:var(--muted);font-size:13px;margin-top:26px;line-height:1.7}
+@media(max-width:800px){main{padding:16px}.workspace{grid-template-columns:1fr}.legend{gap:12px;font-size:12px}.controls{gap:8px}.tag{font-size:11px}.intro{font-size:14px}button{padding:10px 11px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div class="tag">◈ &nbsp; ROS 2 &nbsp; / &nbsp; Fleet replay</div>
+<a href="https://github.com/BotDoge1202/ros2-parcelworks">GitHub ↗</a>
+</header>
+<h1>Parcelworks</h1>
+<p class="intro">Three robots share a warehouse. Close the central aisle to compare their delivery routes.</p>
+<div class="workspace">
+<div>
+<div class="panel map">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 704 464" role="img" aria-label="Warehouse paths with three numbered robots">
+<defs><pattern id="grid" patternUnits="userSpaceOnUse" x="12" y="12" width="40" height="40"><path d="M40 0H0V40" fill="none" stroke="#233647"/><circle r="2" fill="#395267"/></pattern></defs>
+<rect width="704" height="464" rx="16" fill="#101f2c"/>
+<rect x="12" y="12" width="680" height="440" fill="url(#grid)" stroke="#314554"/>
+<g transform="translate(152 352)"><rect x="-18" y="-17" width="36" height="36" rx="4" fill="#23384b"/><rect x="-17" y="-18" width="34" height="31" rx="3" fill="#354d63" stroke="#4e697e"/><path d="M-12 -12h24M-12 7h24M0 -11V6" stroke="#23384b" stroke-width="2"/></g>
+<g transform="translate(152 312)"><rect x="-18" y="-17" width="36" height="36" rx="4" fill="#23384b"/><rect x="-17" y="-18" width="34" height="31" rx="3" fill="#354d63" stroke="#4e697e"/><path d="M-12 -12h24M-12 7h24M0 -11V6" stroke="#23384b" stroke-width="2"/></g>
+<g transform="translate(152 272)"><rect x="-18" y="-17" width="36" height="36" rx="4" fill="#23384b"/><rect x="-17" y="-18" width="34" height="31" rx="3" fill="#354d63" stroke="#4e697e"/><path d="M-12 -12h24M-12 7h24M0 -11V6" stroke="#23384b" stroke-width="2"/></g>
+<g transform="translate(152 192)"><rect x="-18" y="-17" width="36" height="36" rx="4" fill="#23384b"/><rect x="-17" y="-18" width="34" height="31" rx="3" fill="#354d63" stroke="#4e697e"/><path d="M-12 -12h24M-12 7h24M0 -11V6" stroke="#23384b" stroke-width="2"/></g>
+<g transform="translate(152 152)"><rect x="-18" y="-17" width="36" height="36" rx="4" fill="#23384b"/><rect x="-17" y="-18" width="34" height="31" rx="3" fill="#354d63" stroke="#4e697e"/><path d="M-12 -12h24M-12 7h24M0 -11V6" stroke="#23384b" stroke-width="2"/></g>
+<g transform="translate(152 112)"><rect x="-18" y="-17" width="36" height="36" rx="4" fill="#23384b"/><rect x="-17" y="-18" width="34" height="31" rx="3" fill="#354d63" stroke="#4e697e"/><path d="M-12 -12h24M-12 7h24M0 -11V6" stroke="#23384b" stroke-width="2"/></g>
+<g transform="translate(192 352)"><rect x="-18" y="-17" width="36" height="36" rx="4" fill="#23384b"/><rect x="-17" y="-18" width="34" height="31" rx="3" fill="#354d63" stroke="#4e697e"/><path d="M-12 -12h24M-12 7h24M0 -11V6" stroke="#23384b" stroke-width="2"/></g>
+<g transform="translate(192 312)"><rect x="-18" y="-17" width="36" height="36" rx="4" fill="#23384b"/><rect x="-17" y="-18" width="34" height="31" rx="3" fill="#354d63" stroke="#4e697e"/><path d="M-12 -12h24M-12 7h24M0 -11V6" stroke="#23384b" stroke-width="2"/></g>
+<g transform="translate(192 272)"><rect x="-18" y="-17" width="36" height="36" rx="4" fill="#23384b"/><rect x="-17" y="-18" width="34" height="31" rx="3" fill="#354d63" stroke="#4e697e"/><path d="M-12 -12h24M-12 7h24M0 -11V6" stroke="#23384b" stroke-width="2"/></g>
+<g transform="translate(192 192)"><rect x="-18" y="-17" width="36" height="36" rx="4" fill="#23384b"/><rect x="-17" y="-18" width="34" height="31" rx="3" fill="#354d63" stroke="#4e697e"/><path d="M-12 -12h24M-12 7h24M0 -11V6" stroke="#23384b" stroke-width="2"/></g>
+<g transform="translate(192 152)"><rect x="-18" y="-17" width="36" height="36" rx="4" fill="#23384b"/><rect x="-17" y="-18" width="34" height="31" rx="3" fill="#354d63" stroke="#4e697e"/><path d="M-12 -12h24M-12 7h24M0 -11V6" stroke="#23384b" stroke-width="2"/></g>
+<g transform="translate(192 112)"><rect x="-18" y="-17" width="36" height="36" rx="4" fill="#23384b"/><rect x="-17" y="-18" width="34" height="31" rx="3" fill="#354d63" stroke="#4e697e"/><path d="M-12 -12h24M-12 7h24M0 -11V6" stroke="#23384b" stroke-width="2"/></g>
+<g transform="translate(312 352)"><rect x="-18" y="-17" width="36" height="36" rx="4" fill="#23384b"/><rect x="-17" y="-18" width="34" height="31" rx="3" fill="#354d63" stroke="#4e697e"/><path d="M-12 -12h24M-12 7h24M0 -11V6" stroke="#23384b" stroke-width="2"/></g>
+<g transform="translate(312 312)"><rect x="-18" y="-17" width="36" height="36" rx="4" fill="#23384b"/><rect x="-17" y="-18" width="34" height="31" rx="3" fill="#354d63" stroke="#4e697e"/><path d="M-12 -12h24M-12 7h24M0 -11V6" stroke="#23384b" stroke-width="2"/></g>
+<g transform="translate(312 272)"><rect x="-18" y="-17" width="36" height="36" rx="4" fill="#23384b"/><rect x="-17" y="-18" width="34" height="31" rx="3" fill="#354d63" stroke="#4e697e"/><path d="M-12 -12h24M-12 7h24M0 -11V6" stroke="#23384b" stroke-width="2"/></g>
+<g transform="translate(312 192)"><rect x="-18" y="-17" width="36" height="36" rx="4" fill="#23384b"/><rect x="-17" y="-18" width="34" height="31" rx="3" fill="#354d63" stroke="#4e697e"/><path d="M-12 -12h24M-12 7h24M0 -11V6" stroke="#23384b" stroke-width="2"/></g>
+<g transform="translate(312 152)"><rect x="-18" y="-17" width="36" height="36" rx="4" fill="#23384b"/><rect x="-17" y="-18" width="34" height="31" rx="3" fill="#354d63" stroke="#4e697e"/><path d="M-12 -12h24M-12 7h24M0 -11V6" stroke="#23384b" stroke-width="2"/></g>
+<g transform="translate(312 112)"><rect x="-18" y="-17" width="36" height="36" rx="4" fill="#23384b"/><rect x="-17" y="-18" width="34" height="31" rx="3" fill="#354d63" stroke="#4e697e"/><path d="M-12 -12h24M-12 7h24M0 -11V6" stroke="#23384b" stroke-width="2"/></g>
+<g transform="translate(352 352)"><rect x="-18" y="-17" width="36" height="36" rx="4" fill="#23384b"/><rect x="-17" y="-18" width="34" height="31" rx="3" fill="#354d63" stroke="#4e697e"/><path d="M-12 -12h24M-12 7h24M0 -11V6" stroke="#23384b" stroke-width="2"/></g>
+<g transform="translate(352 312)"><rect x="-18" y="-17" width="36" height="36" rx="4" fill="#23384b"/><rect x="-17" y="-18" width="34" height="31" rx="3" fill="#354d63" stroke="#4e697e"/><path d="M-12 -12h24M-12 7h24M0 -11V6" stroke="#23384b" stroke-width="2"/></g>
+<g transform="translate(352 272)"><rect x="-18" y="-17" width="36" height="36" rx="4" fill="#23384b"/><rect x="-17" y="-18" width="34" height="31" rx="3" fill="#354d63" stroke="#4e697e"/><path d="M-12 -12h24M-12 7h24M0 -11V6" stroke="#23384b" stroke-width="2"/></g>
+<g transform="translate(352 192)"><rect x="-18" y="-17" width="36" height="36" rx="4" fill="#23384b"/><rect x="-17" y="-18" width="34" height="31" rx="3" fill="#354d63" stroke="#4e697e"/><path d="M-12 -12h24M-12 7h24M0 -11V6" stroke="#23384b" stroke-width="2"/></g>
+<g transform="translate(352 152)"><rect x="-18" y="-17" width="36" height="36" rx="4" fill="#23384b"/><rect x="-17" y="-18" width="34" height="31" rx="3" fill="#354d63" stroke="#4e697e"/><path d="M-12 -12h24M-12 7h24M0 -11V6" stroke="#23384b" stroke-width="2"/></g>
+<g transform="translate(352 112)"><rect x="-18" y="-17" width="36" height="36" rx="4" fill="#23384b"/><rect x="-17" y="-18" width="34" height="31" rx="3" fill="#354d63" stroke="#4e697e"/><path d="M-12 -12h24M-12 7h24M0 -11V6" stroke="#23384b" stroke-width="2"/></g>
+<g transform="translate(392 352)"><rect x="-18" y="-17" width="36" height="36" rx="4" fill="#23384b"/><rect x="-17" y="-18" width="34" height="31" rx="3" fill="#354d63" stroke="#4e697e"/><path d="M-12 -12h24M-12 7h24M0 -11V6" stroke="#23384b" stroke-width="2"/></g>
+<g transform="translate(392 312)"><rect x="-18" y="-17" width="36" height="36" rx="4" fill="#23384b"/><rect x="-17" y="-18" width="34" height="31" rx="3" fill="#354d63" stroke="#4e697e"/><path d="M-12 -12h24M-12 7h24M0 -11V6" stroke="#23384b" stroke-width="2"/></g>
+<g transform="translate(392 272)"><rect x="-18" y="-17" width="36" height="36" rx="4" fill="#23384b"/><rect x="-17" y="-18" width="34" height="31" rx="3" fill="#354d63" stroke="#4e697e"/><path d="M-12 -12h24M-12 7h24M0 -11V6" stroke="#23384b" stroke-width="2"/></g>
+<g transform="translate(392 192)"><rect x="-18" y="-17" width="36" height="36" rx="4" fill="#23384b"/><rect x="-17" y="-18" width="34" height="31" rx="3" fill="#354d63" stroke="#4e697e"/><path d="M-12 -12h24M-12 7h24M0 -11V6" stroke="#23384b" stroke-width="2"/></g>
+<g transform="translate(392 152)"><rect x="-18" y="-17" width="36" height="36" rx="4" fill="#23384b"/><rect x="-17" y="-18" width="34" height="31" rx="3" fill="#354d63" stroke="#4e697e"/><path d="M-12 -12h24M-12 7h24M0 -11V6" stroke="#23384b" stroke-width="2"/></g>
+<g transform="translate(392 112)"><rect x="-18" y="-17" width="36" height="36" rx="4" fill="#23384b"/><rect x="-17" y="-18" width="34" height="31" rx="3" fill="#354d63" stroke="#4e697e"/><path d="M-12 -12h24M-12 7h24M0 -11V6" stroke="#23384b" stroke-width="2"/></g>
+<g transform="translate(512 352)"><rect x="-18" y="-17" width="36" height="36" rx="4" fill="#23384b"/><rect x="-17" y="-18" width="34" height="31" rx="3" fill="#354d63" stroke="#4e697e"/><path d="M-12 -12h24M-12 7h24M0 -11V6" stroke="#23384b" stroke-width="2"/></g>
+<g transform="translate(512 312)"><rect x="-18" y="-17" width="36" height="36" rx="4" fill="#23384b"/><rect x="-17" y="-18" width="34" height="31" rx="3" fill="#354d63" stroke="#4e697e"/><path d="M-12 -12h24M-12 7h24M0 -11V6" stroke="#23384b" stroke-width="2"/></g>
+<g transform="translate(512 272)"><rect x="-18" y="-17" width="36" height="36" rx="4" fill="#23384b"/><rect x="-17" y="-18" width="34" height="31" rx="3" fill="#354d63" stroke="#4e697e"/><path d="M-12 -12h24M-12 7h24M0 -11V6" stroke="#23384b" stroke-width="2"/></g>
+<g transform="translate(512 192)"><rect x="-18" y="-17" width="36" height="36" rx="4" fill="#23384b"/><rect x="-17" y="-18" width="34" height="31" rx="3" fill="#354d63" stroke="#4e697e"/><path d="M-12 -12h24M-12 7h24M0 -11V6" stroke="#23384b" stroke-width="2"/></g>
+<g transform="translate(512 152)"><rect x="-18" y="-17" width="36" height="36" rx="4" fill="#23384b"/><rect x="-17" y="-18" width="34" height="31" rx="3" fill="#354d63" stroke="#4e697e"/><path d="M-12 -12h24M-12 7h24M0 -11V6" stroke="#23384b" stroke-width="2"/></g>
+<g transform="translate(512 112)"><rect x="-18" y="-17" width="36" height="36" rx="4" fill="#23384b"/><rect x="-17" y="-18" width="34" height="31" rx="3" fill="#354d63" stroke="#4e697e"/><path d="M-12 -12h24M-12 7h24M0 -11V6" stroke="#23384b" stroke-width="2"/></g>
+<g transform="translate(552 352)"><rect x="-18" y="-17" width="36" height="36" rx="4" fill="#23384b"/><rect x="-17" y="-18" width="34" height="31" rx="3" fill="#354d63" stroke="#4e697e"/><path d="M-12 -12h24M-12 7h24M0 -11V6" stroke="#23384b" stroke-width="2"/></g>
+<g transform="translate(552 312)"><rect x="-18" y="-17" width="36" height="36" rx="4" fill="#23384b"/><rect x="-17" y="-18" width="34" height="31" rx="3" fill="#354d63" stroke="#4e697e"/><path d="M-12 -12h24M-12 7h24M0 -11V6" stroke="#23384b" stroke-width="2"/></g>
+<g transform="translate(552 272)"><rect x="-18" y="-17" width="36" height="36" rx="4" fill="#23384b"/><rect x="-17" y="-18" width="34" height="31" rx="3" fill="#354d63" stroke="#4e697e"/><path d="M-12 -12h24M-12 7h24M0 -11V6" stroke="#23384b" stroke-width="2"/></g>
+<g transform="translate(552 192)"><rect x="-18" y="-17" width="36" height="36" rx="4" fill="#23384b"/><rect x="-17" y="-18" width="34" height="31" rx="3" fill="#354d63" stroke="#4e697e"/><path d="M-12 -12h24M-12 7h24M0 -11V6" stroke="#23384b" stroke-width="2"/></g>
+<g transform="translate(552 152)"><rect x="-18" y="-17" width="36" height="36" rx="4" fill="#23384b"/><rect x="-17" y="-18" width="34" height="31" rx="3" fill="#354d63" stroke="#4e697e"/><path d="M-12 -12h24M-12 7h24M0 -11V6" stroke="#23384b" stroke-width="2"/></g>
+<g transform="translate(552 112)"><rect x="-18" y="-17" width="36" height="36" rx="4" fill="#23384b"/><rect x="-17" y="-18" width="34" height="31" rx="3" fill="#354d63" stroke="#4e697e"/><path d="M-12 -12h24M-12 7h24M0 -11V6" stroke="#23384b" stroke-width="2"/></g>
+<g id="gate" transform="translate(352 232)" opacity="0"><rect x="-19" y="-19" width="38" height="38" rx="4" fill="#612f32" stroke="#ff897f"/><path d="M-9 -9L9 9M9 -9L-9 9" stroke="#ff948b" stroke-width="4"/></g>
+<polyline id="route0" points="32,392 72,392 112,392 152,392 192,392 232,392 272,392 312,392 352,392 392,392 432,392 472,392 512,392 552,392 592,392 632,392 672,392" stroke="#61e5bf" fill="none" stroke-linejoin="round" stroke-width="3" stroke-dasharray="6 4" opacity=".8"/>
+<g transform="translate(672 392)" stroke="#61e5bf" fill="#101f2c" stroke-width="2.5"><circle r="13"/><circle r="6"/></g>
+<g transform="translate(112 392)" stroke="#61e5bf" stroke-width="2"><path d="M0 -12L11 -6V6L0 12L-11 6V-6Z" fill="#101f2c"/><path d="M-11 -6L0 0L11 -6M0 0V12" fill="none"/></g>
+<polyline id="route1" points="672,228 632,228 592,228 552,228 512,228 472,228 432,228 392,228 352,228 312,228 272,228 232,228 192,228 152,228 112,228 72,228 32,228" stroke="#ffb760" fill="none" stroke-linejoin="round" stroke-width="3" stroke-dasharray="6 4" opacity=".8"/>
+<g transform="translate(32 232)" stroke="#ffb760" fill="#101f2c" stroke-width="2.5"><circle r="13"/><circle r="6"/></g>
+<g transform="translate(592 232)" stroke="#ffb760" stroke-width="2"><path d="M0 -12L11 -6V6L0 12L-11 6V-6Z" fill="#101f2c"/><path d="M-11 -6L0 0L11 -6M0 0V12" fill="none"/></g>
+<polyline id="route2" points="32,76 32,116 32,156 32,196 32,236 72,236 112,236 152,236 192,236 232,236 232,276 272,276 272,236 312,236 352,236 392,236 432,236 472,236 512,236 552,236 592,236 632,236 672,236" stroke="#80bfff" fill="none" stroke-linejoin="round" stroke-width="3" stroke-dasharray="6 4" opacity=".8"/>
+<g transform="translate(672 232)" stroke="#80bfff" fill="#101f2c" stroke-width="2.5"><circle r="13"/><circle r="6"/></g>
+<g transform="translate(112 232)" stroke="#80bfff" stroke-width="2"><path d="M0 -12L11 -6V6L0 12L-11 6V-6Z" fill="#101f2c"/><path d="M-11 -6L0 0L11 -6M0 0V12" fill="none"/></g>
+<g id="bot0" transform="translate(432 392)" fill="#61e5bf"><circle r="23" opacity=".18"/><rect x="-17" y="-16" width="34" height="32" rx="9" stroke="#08141e" stroke-width="2"/><path d="M-7 -11H7" stroke="#fff" stroke-width="2" stroke-linecap="round"/><text y="5" text-anchor="middle" font-family="monospace" font-size="14" font-weight="bold" fill="#091926">A1</text></g>
+<g id="bot1" transform="translate(272 232)" fill="#ffb760"><circle r="23" opacity=".18"/><rect x="-17" y="-16" width="34" height="32" rx="9" stroke="#08141e" stroke-width="2"/><path d="M-7 -11H7" stroke="#fff" stroke-width="2" stroke-linecap="round"/><text y="5" text-anchor="middle" font-family="monospace" font-size="14" font-weight="bold" fill="#091926">B2</text></g>
+<g id="bot2" transform="translate(232 272)" fill="#80bfff"><circle r="23" opacity=".18"/><rect x="-17" y="-16" width="34" height="32" rx="9" stroke="#08141e" stroke-width="2"/><path d="M-7 -11H7" stroke="#fff" stroke-width="2" stroke-linecap="round"/><text y="5" text-anchor="middle" font-family="monospace" font-size="14" font-weight="bold" fill="#091926">C3</text></g>
+</svg>
+<div class="legend"><span><b>⬡</b> Pickup</span><span><b>◎</b> Delivery</span><span>┄ Route</span><span>▦ Shelving</span></div>
+</div>
+<div class="controls">
+<button id="play">Play</button>
+<button id="reset">Reset</button>
+<input type="range" id="time" min="0" step="1" aria-label="Simulation tick">
+<output id="clock" for="time"></output>
+</div>
+</div>
+<aside class="panel">
+<h2>Central aisle</h2>
+<div class="switch">
+<button id="open" aria-pressed="true">Open</button><button id="closed" aria-pressed="false">Closed</button>
+</div>
+<div class="metrics">
+<div><small>Delivered</small><strong id="done"></strong></div>
+<div><small>Last drop</small><strong id="end"></strong></div>
+<div><small>Total ticks</small><strong id="total"></strong></div>
+</div>
+<h2>Assignments</h2>
+<div id="rows"></div>
+<p id="insight" aria-live="polite"></p>
+</aside>
+</div>
+<footer>Deterministic replay from the Python planner · Each tick represents one move or wait. Total ticks sum the three travel times.<br>Routes are computed before playback. The ROS 2 package publishes the map, paths and positions for the same two scenarios.</footer>
+</main>
+<script>
+const runs = [{"end": 22, "total": 54, "trips": [{"name": "A1", "order": "Mailer", "color": "#61e5bf", "capacity": 6, "weight": 2, "cold": true, "pickup": 2, "path": [[0, 1], [1, 1], [2, 1], [3, 1], [4, 1], [5, 1], [6, 1], [7, 1], [8, 1], [9, 1], [10, 1], [11, 1], [12, 1], [13, 1], [14, 1], [15, 1], [16, 1]]}, {"name": "B2", "order": "Bulk box", "color": "#ffb760", "capacity": 15, "weight": 12, "cold": false, "pickup": 2, "path": [[16, 5], [15, 5], [14, 5], [13, 5], [12, 5], [11, 5], [10, 5], [9, 5], [8, 5], [7, 5], [6, 5], [5, 5], [4, 5], [3, 5], [2, 5], [1, 5], [0, 5]]}, {"name": "C3", "order": "Cold pack", "color": "#80bfff", "capacity": 10, "weight": 5, "cold": true, "pickup": 6, "path": [[0, 9], [0, 8], [0, 7], [0, 6], [0, 5], [1, 5], [2, 5], [3, 5], [4, 5], [5, 5], [5, 4], [6, 4], [6, 5], [7, 5], [8, 5], [9, 5], [10, 5], [11, 5], [12, 5], [13, 5], [14, 5], [15, 5], [16, 5]]}]}, {"end": 28, "total": 68, "trips": [{"name": "A1", "order": "Mailer", "color": "#61e5bf", "capacity": 6, "weight": 2, "cold": true, "pickup": 2, "path": [[0, 1], [1, 1], [2, 1], [3, 1], [4, 1], [5, 1], [6, 1], [7, 1], [8, 1], [9, 1], [10, 1], [11, 1], [12, 1], [13, 1], [14, 1], [15, 1], [16, 1]]}, {"name": "B2", "order": "Bulk box", "color": "#ffb760", "capacity": 15, "weight": 12, "cold": false, "pickup": 2, "path": [[16, 5], [15, 5], [14, 5], [13, 5], [12, 5], [11, 5], [10, 5], [10, 6], [10, 7], [10, 8], [10, 9], [9, 9], [8, 9], [7, 9], [6, 9], [5, 9], [4, 9], [3, 9], [2, 9], [1, 9], [0, 9], [0, 8], [0, 7], [0, 6], [0, 5]]}, {"name": "C3", "order": "Cold pack", "color": "#80bfff", "capacity": 10, "weight": 5, "cold": true, "pickup": 6, "path": [[0, 9], [0, 8], [0, 7], [0, 6], [0, 5], [1, 5], [2, 5], [3, 5], [4, 5], [5, 5], [6, 5], [6, 4], [6, 3], [6, 2], [6, 1], [7, 1], [8, 1], [9, 1], [10, 1], [10, 2], [10, 3], [10, 4], [10, 5], [11, 5], [12, 5], [13, 5], [14, 5], [15, 5], [16, 5]]}]}];
+const el = id => document.getElementById(id);
+let run, tick = 0, timer;
+const point = ([x,y]) => [32+40*x,432-40*y];
+function draw(value) {
+  tick = Math.min(value,run.end);
+  el("time").value = tick;
+  el("clock").value = tick + " / " + run.end;
+  let done = 0;
+  run.trips.forEach((trip,i)=>{
+    const end = trip.path.length-1;
+    const [x,y] = point(trip.path[Math.min(tick,end)]);
+    el("bot"+i).setAttribute("transform","translate("+x+" "+y+")");
+    el("progress"+i).value = tick;
+    const delivered = tick >= end;
+    if(delivered) done++;
+    el("status"+i).textContent = delivered ? "Delivered" : tick < trip.pickup ? "To pickup" : "Loaded";
+  });
+  el("done").textContent = done+" / 3";
+  if(tick===run.end) stop();
+}
+function stop() {
+  clearInterval(timer);
+  timer = null;
+  el("play").textContent = tick === run.end ? "Replay" : "Play";
+}
+function select(closed) {
+  run = runs[Number(closed)];
+  el("open").setAttribute("aria-pressed",!closed);
+  el("closed").setAttribute("aria-pressed",closed);
+  el("gate").setAttribute("opacity",Number(closed));
+  el("time").max = run.end;
+  el("end").textContent = run.end;
+  el("total").textContent = run.total;
+  el("rows").replaceChildren();
+  run.trips.forEach((trip,i)=>{
+    const offset = [0,-4,4][i];
+    el("route"+i).setAttribute("points",trip.path.map(cell=>{
+      const [x,y] = point(cell);
+      return x+","+(y+offset);
+    }).join(" "));
+    const row = document.createElement("div");
+    row.className = "row";
+    row.style.setProperty("--color",trip.color);
+    row.innerHTML = '<div class="line"><span><b>'+trip.name+'</b>'+trip.order+'</span><span class="status" id="status'+i+'"></span></div>'
+      +'<small>'+trip.weight+' kg / '+trip.capacity+' kg capacity'+(trip.cold?' · Refrigerated':'')+'</small>'
+      +'<progress aria-label="'+trip.name+' route" id="progress'+i+'" max="'+(trip.path.length-1)+'"></progress>';
+    el("rows").append(row);
+  });
+  el("insight").textContent = closed ?
+    "The closure sends B2 south and C3 north. The last delivery takes "+(runs[1].end-runs[0].end)+" extra ticks." :
+    "Watch tick 10. C3 steps into a side aisle as B2 passes, so they never share a cell.";
+  draw(Math.min(tick,run.end));
+  stop();
+}
+el("play").onclick = ()=>{
+  if(timer) return stop();
+  if(tick===run.end) draw(0);
+  el("play").textContent="Pause";
+  timer=setInterval(()=>draw(tick+1),350);
+};
+el("time").oninput = e=>{draw(Number(e.target.value));stop()};
+el("reset").onclick = ()=>{draw(0);stop()};
+el("open").onclick = ()=>select(false);
+el("closed").onclick = ()=>select(true);
+select(false);
+</script>
+</body>
+</html>

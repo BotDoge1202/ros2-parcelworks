@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Parcelworks — ROS 2 dispatch replay</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--bg:#09131e;--ink:#f4f8fa;--muted:#a7bacb;--mint:#61e5bf;--line:#293d50}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:1160px;padding:26px;margin:auto}
+header,.line,.legend,.controls,.metrics,.tag{display:flex;align-items:center;gap:14px}
+header,.line,.metrics{justify-content:space-between}
+header{border-bottom:1px solid var(--line);padding-bottom:20px}
+.tag,b,.mono,output{font:600 13px ui-monospace,monospace;letter-spacing:.04em}
+.tag{color:var(--mint);text-transform:uppercase}
+a{color:var(--ink);font-size:14px;text-underline-offset:5px}
+h1,h2,p{margin:0}
+h1{font-size:clamp(38px,6vw,64px);letter-spacing:-.055em;line-height:1.15;margin-top:24px}
+h2{font-size:19px;letter-spacing:-.02em}
+p,.legend{color:var(--muted)}
+.intro{margin:6px 0 24px}
+.workspace{display:grid;grid-template-columns:minmax(0,2fr) minmax(290px,1fr);gap:24px}
+.panel{background:#101f2c;border:1px solid var(--line);border-radius:18px;padding:18px}
+.map{padding:0 4px 18px;align-self:start}
+.map svg{width:100%;display:block}
+.legend{justify-content:center;font-size:13px;gap:20px;flex-wrap:wrap}
+.legend span{white-space:nowrap}
+.legend b{color:var(--mint);font-size:18px;vertical-align:middle}
+button{font:inherit;font-weight:600;font-size:14px;color:inherit;border-radius:9px;border:1px solid #466076;background:transparent;cursor:pointer;padding:10px 15px}
+button:hover{border-color:var(--mint)}
+button[aria-pressed=true],#play{background:var(--mint);color:var(--bg);border-color:transparent}
+:focus-visible{outline:3px solid #ffb760;outline-offset:3px}
+.controls{margin:19px 0 0}
+input{flex:1;min-width:30px;accent-color:var(--mint);cursor:pointer}
+output{white-space:nowrap}
+.switch{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:13px 0 22px}
+.metrics{padding:18px 0;border-block:1px solid var(--line);margin-bottom:22px}
+.metrics strong{display:block;font-size:26px;letter-spacing:-.04em}
+small{color:var(--muted);font-size:13px}
+.row{margin-top:16px}
+.row b{background:var(--color);color:#09131e;border-radius:5px;padding:4px 6px;margin-right:8px}
+.row .line{font-size:15px;gap:4px}
+.status{color:var(--color);font-size:13px}
+progress{display:block;width:100%;height:6px;border:0;accent-color:var(--color);margin-top:7px;border-radius:6px;overflow:hidden;background:#263c4d}
+progress::-webkit-progress-bar{background:#263c4d}
+progress::-webkit-progress-value{background:var(--color)}
+#insight{font-size:14px;margin:22px 0 0;padding:14px;border-radius:10px;background:#0a1722;border-left:3px solid #ffb760}
+footer{color:var(--muted);font-size:13px;margin-top:26px;line-height:1.7}
+@media(max-width:800px){main{padding:16px}.workspace{grid-template-columns:1fr}.legend{gap:12px;font-size:12px}.controls{gap:8px}.tag{font-size:11px}.intro{font-size:14px}button{padding:10px 11px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div class="tag">◈ &nbsp; ROS 2 &nbsp; / &nbsp; Fleet replay</div>
+<a href="https://github.com/BotDoge1202/ros2-parcelworks">GitHub ↗</a>
+</header>
+<h1>Parcelworks</h1>
+<p class="intro">Three robots share a warehouse. Close the central aisle to compare their delivery routes.</p>
+<div class="workspace">
+<div>
+<div class="panel map">
+{{MAP}}
+<div class="legend"><span><b>⬡</b> Pickup</span><span><b>◎</b> Delivery</span><span>┄ Route</span><span>▦ Shelving</span></div>
+</div>
+<div class="controls">
+<button id="play">Play</button>
+<button id="reset">Reset</button>
+<input type="range" id="time" min="0" step="1" aria-label="Simulation tick">
+<output id="clock" for="time"></output>
+</div>
+</div>
+<aside class="panel">
+<h2>Central aisle</h2>
+<div class="switch">
+<button id="open" aria-pressed="true">Open</button><button id="closed" aria-pressed="false">Closed</button>
+</div>
+<div class="metrics">
+<div><small>Delivered</small><strong id="done"></strong></div>
+<div><small>Last drop</small><strong id="end"></strong></div>
+<div><small>Total ticks</small><strong id="total"></strong></div>
+</div>
+<h2>Assignments</h2>
+<div id="rows"></div>
+<p id="insight" aria-live="polite"></p>
+</aside>
+</div>
+<footer>Deterministic replay from the Python planner · Each tick represents one move or wait. Total ticks sum the three travel times.<br>Routes are computed before playback. The ROS 2 package publishes the map, paths and positions for the same two scenarios.</footer>
+</main>
+<script>
+const runs = {{DATA}};
+const el = id => document.getElementById(id);
+let run, tick = 0, timer;
+const point = ([x,y]) => [32+40*x,432-40*y];
+function draw(value) {
+  tick = Math.min(value,run.end);
+  el("time").value = tick;
+  el("clock").value = tick + " / " + run.end;
+  let done = 0;
+  run.trips.forEach((trip,i)=>{
+    const end = trip.path.length-1;
+    const [x,y] = point(trip.path[Math.min(tick,end)]);
+    el("bot"+i).setAttribute("transform","translate("+x+" "+y+")");
+    el("progress"+i).value = tick;
+    const delivered = tick >= end;
+    if(delivered) done++;
+    el("status"+i).textContent = delivered ? "Delivered" : tick < trip.pickup ? "To pickup" : "Loaded";
+  });
+  el("done").textContent = done+" / 3";
+  if(tick===run.end) stop();
+}
+function stop() {
+  clearInterval(timer);
+  timer = null;
+  el("play").textContent = tick === run.end ? "Replay" : "Play";
+}
+function select(closed) {
+  run = runs[Number(closed)];
+  el("open").setAttribute("aria-pressed",!closed);
+  el("closed").setAttribute("aria-pressed",closed);
+  el("gate").setAttribute("opacity",Number(closed));
+  el("time").max = run.end;
+  el("end").textContent = run.end;
+  el("total").textContent = run.total;
+  el("rows").replaceChildren();
+  run.trips.forEach((trip,i)=>{
+    const offset = [0,-4,4][i];
+    el("route"+i).setAttribute("points",trip.path.map(cell=>{
+      const [x,y] = point(cell);
+      return x+","+(y+offset);
+    }).join(" "));
+    const row = document.createElement("div");
+    row.className = "row";
+    row.style.setProperty("--color",trip.color);
+    row.innerHTML = '<div class="line"><span><b>'+trip.name+'</b>'+trip.order+'</span><span class="status" id="status'+i+'"></span></div>'
+      +'<small>'+trip.weight+' kg / '+trip.capacity+' kg capacity'+(trip.cold?' · Refrigerated':'')+'</small>'
+      +'<progress aria-label="'+trip.name+' route" id="progress'+i+'" max="'+(trip.path.length-1)+'"></progress>';
+    el("rows").append(row);
+  });
+  el("insight").textContent = closed ?
+    "The closure sends B2 south and C3 north. The last delivery takes "+(runs[1].end-runs[0].end)+" extra ticks." :
+    "Watch tick 10. C3 steps into a side aisle as B2 passes, so they never share a cell.";
+  draw(Math.min(tick,run.end));
+  stop();
+}
+el("play").onclick = ()=>{
+  if(timer) return stop();
+  if(tick===run.end) draw(0);
+  el("play").textContent="Pause";
+  timer=setInterval(()=>draw(tick+1),350);
+};
+el("time").oninput = e=>{draw(Number(e.target.value));stop()};
+el("reset").onclick = ()=>{draw(0);stop()};
+el("open").onclick = ()=>select(false);
+el("closed").onclick = ()=>select(true);
+select(false);
+</script>
+</body>
+</html>
