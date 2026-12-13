@@ -1,5 +1,5 @@
 """Discrete fleet dispatch. All routes include their starting cell at tick zero."""
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from heapq import heappop, heappush
 from itertools import permutations
 
@@ -22,6 +22,8 @@ class Order:
     drop: Cell
     weight: int
     chilled: bool = False
+    # Earliest permitted arrival at the resident's lobby, in simulation ticks.
+    meet_after: int = 0
 
     def fits(self, robot: Robot) -> bool:
         return self.weight <= robot.capacity and (not self.chilled or robot.chilled)
@@ -72,21 +74,36 @@ def plan(floor: Floor, start: Cell, job: Order, reserved: list[Route], horizon: 
             return distance(p, job.drop)
         return distance(p, job.pickup) + distance(job.pickup, job.drop)
 
-    initial = (start, 0, start == job.pickup)
+    if not 0 <= job.meet_after <= horizon:
+        return None
+    # Hold at the dispatch bay instead of circulating until the resident arrives.
+    # The unconstrained shortest route bounds the latest useful departure.
+    hold = 0
+    if job.meet_after:
+        direct = plan(floor, start, replace(job, meet_after=0), [], horizon)
+        if direct is None:
+            return None
+        hold = max(0, job.meet_after - (len(direct) - 1))
+        for p in reserved:
+            if start in p:
+                hold = min(hold, p.index(start) - 1)
+    initial = (start, hold, start == job.pickup)
     queue = [(estimate(start, initial[2]), 0, initial)]
     parent = {initial: None}
     while queue:
         _, _, state = heappop(queue)
         point, t, loaded = state
-        if loaded and point == job.drop and t > last_crossing:
+        if loaded and point == job.drop and t > last_crossing and t >= job.meet_after:
             cells = []
             while state is not None:
                 cells.append(state[0])
                 state = parent[state]
-            return tuple(reversed(cells))
+            return (start,) * hold + tuple(reversed(cells))
         x, y = point
         for dest in ((x+1, y), (x-1, y), (x, y+1), (x, y-1), point):
             carrying = loaded or dest == job.pickup
+            if carrying and dest == job.drop and t + 1 < job.meet_after:
+                continue
             nxt = (dest, t+1, carrying)
             if nxt in parent or not floor.free(dest):
                 continue

@@ -1,29 +1,54 @@
 import unittest
 from itertools import combinations
 
-from parcelworks.demo import GATE, scenario
+from parcelworks.demo import BRIDGE, SLOTS, clock, scenario
 from parcelworks.planner import Floor, Order, Robot, at, dispatch, distance, plan, score
 
 
 class DispatchTest(unittest.TestCase):
-    def test_two_shifts(self):
+    def test_resident_handoffs(self):
+        for closed, arrivals in [(False, ("18:38", "18:40", "18:45")),
+                                 (True, ("18:42", "18:42", "18:45"))]:
+            for slot, eta in zip(SLOTS, arrivals):
+                _, trips = scenario(closed, slot)
+                heavy = next(t for t in trips if t.order.drop == (0, 5))
+                self.assertEqual(heavy.robot.name, "B2")
+                self.assertEqual(clock(heavy.duration), eta)
+                self.assertNotIn(heavy.order.drop, heavy.path[:slot * 2])
+                self.assertGreaterEqual(heavy.duration, slot * 2)
+                if slot == 15:
+                    hold = 6 if closed else 14
+                    self.assertEqual(heavy.path[:hold+1], (heavy.robot.start,) * (hold+1))
+                    self.assertNotEqual(heavy.path[hold+1], heavy.robot.start)
+        with self.assertRaises(ValueError):
+            scenario(False, -1)
+
+    def test_meet_after_horizon(self):
+        job = Order("rice", (1, 0), (2, 0), 12, meet_after=7)
+        self.assertIsNone(plan(Floor(3, 1, frozenset()), (0, 0), job, [], 6))
+
+    def test_estate_routes(self):
         for closed, expected in [(False, (22, 54)), (True, (28, 68))]:
-            floor, trips = scenario(closed)
-            self.assertEqual(score(trips), expected)
-            self.assertEqual(len(set(t.order.name for t in trips)), 3)
-            self.assertEqual(floor.free(GATE), not closed)
-            for t in trips:
-                self.assertTrue(t.order.fits(t.robot))
-                self.assertEqual(t.path[0], t.robot.start)
-                self.assertIn(t.order.pickup, t.path)
-                self.assertEqual(t.path[-1], t.order.drop)
-                self.assertTrue(all(map(floor.free, t.path)))
-                self.assertTrue(all(distance(a, b) <= 1 for a, b in zip(t.path, t.path[1:])))
-            for i in range(expected[0] + 1):
-                for a, b in combinations(trips, 2):
-                    self.assertNotEqual(at(a.path, i), at(b.path, i))
-                    self.assertNotEqual((at(a.path, i), at(a.path, i+1)),
-                                        (at(b.path, i+1), at(b.path, i)))
+            self.assertEqual(score(scenario(closed)[1]), expected)
+            for slot in SLOTS:
+                self.check_routes(closed, slot)
+
+    def check_routes(self, closed, slot):
+        floor, trips = scenario(closed, slot)
+        self.assertEqual(len(set(t.order.name for t in trips)), 3)
+        self.assertEqual(floor.free(BRIDGE), not closed)
+        for t in trips:
+            self.assertTrue(t.order.fits(t.robot))
+            self.assertEqual(t.path[0], t.robot.start)
+            self.assertIn(t.order.pickup, t.path)
+            self.assertEqual(t.path[-1], t.order.drop)
+            self.assertTrue(all(map(floor.free, t.path)))
+            self.assertTrue(all(distance(a, b) <= 1 for a, b in zip(t.path, t.path[1:])))
+        for i in range(score(trips)[0] + 1):
+            for a, b in combinations(trips, 2):
+                self.assertNotEqual(at(a.path, i), at(b.path, i))
+                self.assertNotEqual((at(a.path, i), at(a.path, i+1)),
+                                    (at(b.path, i+1), at(b.path, i)))
 
     def test_wait_for_cross_traffic(self):
         job = Order("letter", (0, 1), (2, 1), 1)

@@ -3,6 +3,8 @@ from time import monotonic
 
 import rclpy
 from geometry_msgs.msg import PoseArray
+from rclpy.parameter import Parameter
+from rcl_interfaces.srv import SetParameters
 from nav_msgs.msg import OccupancyGrid, Path
 from rclpy.qos import DurabilityPolicy, QoSProfile
 from std_srvs.srv import SetBool, Trigger
@@ -29,7 +31,7 @@ def main():
     def check(closed, lengths):
         until(lambda: len(snapshots) == 4 and len(positions) >= 2, "map, paths and motion")
         grid = snapshots["map"]
-        assert grid.header.frame_id == "map"
+        assert grid.header.frame_id == "map" and grid.info.resolution == 20.0
         assert grid.data[5 * grid.info.width + 8] == (100 if closed else 0)
         for name, count in zip(("A1", "B2", "C3"), lengths):
             assert len(snapshots["path/" + name].poses) == count
@@ -37,7 +39,7 @@ def main():
 
     check(False, (17, 17, 23))
     for service, kind, request in [
-        ("close_aisle", SetBool, SetBool.Request(data=True)), ("reset", Trigger, Trigger.Request())
+        ("close_bridge", SetBool, SetBool.Request(data=True)), ("reset", Trigger, Trigger.Request())
     ]:
         client = listener.create_client(kind, "/parcelworks/" + service)
         assert client.wait_for_service(timeout_sec=10.0)
@@ -47,10 +49,25 @@ def main():
         until(response.done, service)
         assert response.result().success and "makespan=28" in response.result().message
         check(True, (17, 25, 29))
-    until(lambda: positions[-1].poses[2].position.x == 16.5, "last delivery")
+    until(lambda: positions[-1].poses[2].position.x == 330.0, "last delivery")
     assert [(p.position.x, p.position.y) for p in positions[-1].poses] == [
-        (16.5, 1.5), (0.5, 5.5), (16.5, 5.5)]
-    print("Verified map, routes, robot positions, aisle closure, reset and final deliveries")
+        (330.0, 30.0), (10.0, 110.0), (330.0, 110.0)]
+
+    settings = listener.create_client(SetParameters, "/parcelworks/set_parameters")
+    assert settings.wait_for_service(timeout_sec=10.0)
+    for minutes, valid in [(7, False), (15, True)]:
+        snapshots.clear()
+        positions.clear()
+        parameter = Parameter("meet_minutes", value=minutes).to_parameter_msg()
+        change = settings.call_async(SetParameters.Request(parameters=[parameter]))
+        until(change.done, "resident time change")
+        assert change.result().results[0].successful == valid
+    check(True, (17, 31, 29))
+    rice = snapshots["path/B2"].poses
+    assert all(p.pose.position.x == 330.0 for p in rice[:7])
+    assert rice[7].pose.position.x == 310.0
+    assert rice[-1].pose.position.x == 10.0
+    print("Verified routes, motion, bridge closure, reset, lobby arrivals and rescheduling")
     listener.destroy_node()
     rclpy.shutdown()
 

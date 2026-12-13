@@ -1,11 +1,12 @@
 <?xml version="1.0"?>
 <package format="3">
   <name>parcelworks</name>
-  <version>0.1.0</version>
-  <description>Discrete warehouse dispatch and route simulation.</description>
+  <version>0.2.0</version>
+  <description>Robot grocery deliveries to HDB lift lobbies in a fictional Singapore estate.</description>
   <maintainer email="164448033+BotDoge1202@users.noreply.github.com">Daryl Tan</maintainer>
   <license>Proprietary</license>
   <buildtool_depend>ament_python</buildtool_depend>
+  <exec_depend>rcl_interfaces</exec_depend>
   <exec_depend>rclpy</exec_depend>
   <exec_depend>nav_msgs</exec_depend>
   <exec_depend>geometry_msgs</exec_depend>
