@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Parcelworks · Punggol delivery simulator</title>
+<title>Parcelworks · 3D Punggol delivery simulator</title>
 <meta name="description" content="Set a lift lobby collection time for 12 kg of groceries. Compare six robot delivery plans in a fictional Singapore estate.">
 <style>
 *{box-sizing:border-box}
@@ -72,6 +72,38 @@ details p{margin:9px 0;max-width:900px}
 footer{padding:14px 0;border-top:1px solid var(--line)}
 @media(max-width:890px){main{max-width:700px;padding:18px}.workspace{grid-template-columns:1fr;gap:16px}.intro{margin-bottom:18px}.kicker{margin-top:20px}.controls{gap:8px;padding:12px}button{padding:9px}.legend{font-size:12px;gap:12px}}
 @media(max-width:520px){.tags .tag{display:none}main{padding:13px}.wordmark{font-size:20px}.legend{gap:8px;font-size:11px}.legend b{font-size:15px}aside{padding:14px}#play{min-width:63px}output{font-size:12px}.controls{padding:10px 8px;gap:5px}}
+
+main{max-width:1390px;padding:16px 3%}
+header{padding-bottom:12px}
+.kicker{margin-top:16px}
+h1{font-size:clamp(32px,3.7vw,54px);margin:4px 0 8px}
+.intro{margin-bottom:16px;max-width:920px;font-size:16px}
+.workspace{grid-template-columns:minmax(0,2.1fr) minmax(335px,1fr);gap:18px}
+.map{position:relative}
+.stage{position:relative;isolation:isolate;background:#daedf0}
+.stage>svg,.stage canvas{width:100%;height:100%;display:block;position:absolute;inset:0}
+.stage{aspect-ratio:1.72}
+.stage canvas{touch-action:none;cursor:grab}
+.stage canvas:active{cursor:grabbing}
+[hidden]{display:none!important}
+.cam,.follow{display:flex;gap:5px;padding:9px 12px;align-items:center}
+.cam{justify-content:space-between}
+.cam div{display:flex;gap:4px}
+.cam button,.follow button{padding:5px 11px;font-size:13px;min-height:35px;line-height:1.25}
+.follow{border-bottom:1px solid var(--line);flex-wrap:wrap}
+.follow small{margin-left:auto}
+.follow b{font-size:13px;margin-right:4px}
+.follow i{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--bot);margin-right:6px}
+.follow [aria-pressed=true] i{outline:1px solid white}
+.controls{padding:10px 12px}
+#speed{padding:7px;font:600 13px system-ui;border-radius:9px;background:#f2f6f4;border:1px solid var(--line);color:var(--ink)}
+#hud{position:absolute;top:14px;left:14px;background:#102c34e6;color:white;font:600 13px/1.35 system-ui;padding:8px 12px;border-radius:10px;pointer-events:none}
+#loadStatus{padding:7px 13px;font-size:13px}
+.map.expanded{position:fixed;inset:0;z-index:20;border:none;border-radius:0;display:flex;flex-direction:column;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);overflow:auto}
+body:has(.expanded){overflow:hidden}
+.expanded .stage{flex:1 1 auto;min-height:160px;aspect-ratio:auto}
+@media(max-width:970px){main{padding:14px;max-width:760px}.workspace{grid-template-columns:1fr}.follow small{display:none}.intro{font-size:15px}}
+@media(max-width:580px){.stage{aspect-ratio:1.18}.cam,.follow{padding:7px;gap:4px}.cam button,.follow button{font-size:12px;padding:5px 7px}.follow b{display:none}.follow button{flex:1}.controls{padding:8px;gap:5px}.controls button{font-size:12px;padding:6px;min-height:36px}#speed{font-size:12px;width:50px;padding:6px 0}#hud{top:8px;left:8px;font-size:12px}.intro{font-size:14px}#play{min-width:52px}#clock{font-size:11px}}
 </style>
 </head>
 <body>
@@ -85,12 +117,33 @@ footer{padding:14px 0;border-top:1px solid var(--line)}
 <p class="intro">One pram, two hands and 12 kg of groceries. Leave the bags at the supermarket and choose when you can meet the delivery robot at your lift lobby.</p>
 <div class="workspace">
 <section class="panel map" aria-label="Estate replay">
+<div class="cam">
+<div role="group" aria-label="Camera">
+<button id="street" aria-pressed="false">3D follow</button>
+<button id="above" aria-pressed="false">Overhead</button>
+<button id="map" aria-pressed="true">2D map</button>
+</div>
+<button id="expand" aria-pressed="false">Expand</button>
+</div>
+<div class="stage">
 {{MAP}}
+<canvas id="estate" hidden aria-label="3D neighbourhood delivery. Drag to orbit the selected robot."></canvas>
+<div id="hud" hidden></div>
+</div>
+<div id="follow" class="follow" role="group" aria-label="Follow robot" hidden>
+<b>Follow</b>
+<button data-robot="B2" style="--bot:#d84020"><i></i>B2 · Rice</button>
+<button data-robot="C3" style="--bot:#00716e"><i></i>C3 · Chilled</button>
+<button data-robot="A1" style="--bot:#6744b4"><i></i>A1 · Parcel</button>
+<small>Drag to orbit</small>
+</div>
+<p id="loadStatus" role="status">Loading the 3D estate…</p>
 <div class="legend"><span>┄ Your groceries</span><span><b>⬡</b> Pick-up</span><span><b>◎</b> Lift lobby</span></div>
 <div class="controls">
 <button id="play">Play</button>
 <button id="reset">Restart</button>
 <input type="range" id="time" min="0" step="1" aria-label="Simulation time">
+<select id="speed" aria-label="Playback speed"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select>
 <output id="clock" for="time"></output>
 </div>
 </section>
@@ -116,7 +169,7 @@ footer{padding:14px 0;border-top:1px solid var(--line)}
 <button id="open">Open</button><button id="closed">Closed for works</button>
 </div>
 <section class="ticket" aria-live="polite">
-<div class="line"><div><small>Meet B2 downstairs</small><strong id="eta"></strong></div><span class="tag" id="distance"></span></div>
+<div class="line"><div><small id="meeting">Meet B2 downstairs</small><strong id="eta"></strong></div><span class="tag" id="distance"></span></div>
 <div id="notice"></div>
 </section>
 <p id="insight"></p>
@@ -136,7 +189,7 @@ const el = id => document.getElementById(id);
 const point = ([x,y]) => [48+42*x,480-42*y];
 const groceries = plan => plan.trips.find(t=>t.lobby==="218A");
 const arrival = trip => trip.path.length-1;
-let run, mine, tick = 0, timer, fleet = false;
+let run, mine, residentInsight, tick = 0, timer, fleet = false;
 function clock(t, seconds=false){
   const s = 30*60+t*run.seconds;
   return "6:"+Math.floor(s/60)+(seconds || s%60 ? ":"+String(s%60).padStart(2,"0"):"")+" pm";
@@ -156,16 +209,32 @@ function draw(value) {
     el("status"+t.name).textContent = tick>=end ? "At lobby" : tick<t.hold ? "At bay" : tick<t.pickup ? "To shop" : "En route";
   }
   el("done").textContent = done+" of 3 at their lobbies";
+  const tracked=run.trips.find(t=>t.name===target);
+  if(target!=="B2" && mode!=="map"){
+    el("meeting").textContent=target+" · Blk "+tracked.lobby;
+    el("eta").textContent=clock(arrival(tracked));
+    el("distance").textContent=tracked.metres+" m";
+    el("notice").textContent=tracked.order+" · "+tracked.weight+" kg of "+tracked.capacity+" kg capacity";
+    el("insight").textContent=tracked.cold?"C3 has a refrigerated compartment for chilled groceries.":"A1 carries the parcel across the south bridge to Block 220C.";
+    if(tick===run.end)stop();
+    refresh();
+    return;
+  }
+  el("meeting").textContent="Meet B2 downstairs";
+  el("eta").textContent=clock(arrival(mine));
+  el("distance").textContent=mine.metres+" m";
+  el("insight").textContent=residentInsight;
   const reminder = arrival(mine)-120/run.seconds;
   const message = tick>=arrival(mine) ? "B2 is at the lift lobby. Your bags are ready to collect." :
     tick>=reminder ? "B2 is almost there. Head to the lift lobby now." :
     (tick<mine.hold ? "B2 is waiting at the bay." : tick<mine.pickup ? "B2 is heading to the shop." : "Your bags are on the way.")+
     " Head down at "+clock(reminder)+".";
   if(el("notice").textContent!==message) el("notice").textContent=message;
+  refresh();
   if(tick===run.end) stop();
 }
 function stop() {
-  clearInterval(timer);
+  cancelAnimationFrame(timer);
   timer = null;
   el("play").textContent = tick === run.end ? "Replay" : "Play";
 }
@@ -193,9 +262,7 @@ function select(closed,slot) {
   el("closed").setAttribute("aria-pressed",closed);
   el("gate").setAttribute("opacity",Number(closed));
   el("time").max=run.end;
-  el("eta").textContent=clock(arrival(mine));
-  el("distance").textContent=mine.metres+" m";
-  el("insight").textContent=closed ?
+  residentInsight=closed ?
     "The detour adds "+(mine.metres-base.metres)+" m. "+(diff ?
     "Your bags arrive "+diff+" minutes later than with the bridge open." :
     "B2 leaves "+(base.hold-mine.hold)*run.seconds/60+" minutes earlier and still meets you at "+clock(arrival(mine))+".") :
@@ -217,25 +284,93 @@ function select(closed,slot) {
     el("rows").append(row);
   }
   view(fleet);
+  fraction=0;
   draw(0);
   stop();
 }
-el("play").onclick = ()=>{
-  if(timer) return stop();
-  if(tick===run.end) draw(0);
-  el("play").textContent="Pause";
-  timer=setInterval(()=>draw(tick+1),420);
+let engine, mode="map", target="B2", fraction=0, frameTime=0;
+const switcher=document.querySelector(".map");
+const buttons=[...document.querySelectorAll("[data-robot]")];
+function updateCamera(modeName,robot=target){
+  if(!engine && modeName!=="map")return;
+  mode=modeName;
+  target=robot;
+  const flat=mode==="map";
+  document.querySelector(".stage svg").style.display=flat?"block":"none";
+  document.querySelector(".legend").hidden=!flat;
+  document.querySelector(".stage").style.background=flat?"#d7eacc":"#daedf0";
+  for(const id of ["follow","hud","estate"])el(id).hidden=flat;
+  for(const id of ["street","above","map"])el(id).setAttribute("aria-pressed",mode===id);
+  for(const button of buttons)button.setAttribute("aria-pressed",button.dataset.robot===robot);
+  engine?.show(!flat);
+  if(!flat)engine.focus(target,mode);
+  draw(tick);
+}
+function refresh(){
+  if(!engine || mode==="map")return;
+  const trip=run.trips.find(t=>t.name===target);
+  const phase=fraction>=arrival(trip)?"At lift lobby":fraction<trip.hold?"At bay":fraction<trip.pickup?"To pick-up":"On board";
+  const label=target+"  /  Blk "+trip.lobby+"  ·  "+phase;
+  if(el("hud").textContent!==label)el("hud").textContent=label;
+  engine.draw(fraction,run);
+}
+function unavailable(){
+  engine=null;
+  updateCamera("map");
+  el("loadStatus").hidden=false;
+  el("loadStatus").textContent="3D is unavailable here. The 2D replay still works. Open the hosted demo in a WebGL 2 browser to follow the robots.";
+  el("above").disabled=el("street").disabled=true;
+}
+let preferMap=false;
+el("map").onclick=()=>{preferMap=true;updateCamera("map")};
+for(const id of ["street","above"])el(id).onclick=()=>{preferMap=false;updateCamera(id)};
+for(const button of buttons)button.onclick=()=>{
+  if(button.dataset.robot!=="B2")view(true);
+  updateCamera(mode,button.dataset.robot);
 };
-el("time").oninput = e=>{draw(Number(e.target.value));stop()};
-el("reset").onclick = ()=>{draw(0);stop()};
-el("open").onclick = ()=>select(false,run.slot);
-el("closed").onclick = ()=>select(true,run.slot);
-el("personal").onclick = ()=>view(false);
-el("dispatch").onclick = ()=>view(true);
+function expand(on){
+  switcher.classList.toggle("expanded",on);
+  document.querySelector("aside").inert=on;
+  document.querySelector("header").inert=on;
+  document.querySelector("details").inert=on;
+  el("expand").textContent=on?"Collapse":"Expand";
+  el("expand").setAttribute("aria-pressed",on);
+}
+el("expand").onclick=()=>expand(!switcher.classList.contains("expanded"));
+document.addEventListener("keydown",e=>{if(e.key==="Escape")expand(false)});
+function animate(now){
+  if(!timer)return;
+  const dt=Math.min(160,now-frameTime);
+  frameTime=now;
+  fraction=Math.min(run.end,fraction+dt/1500*Number(el("speed").value));
+  if(Math.floor(fraction)!==tick)draw(Math.floor(fraction));
+  else refresh();
+  if(timer)timer=requestAnimationFrame(animate);
+}
+el("play").onclick=()=>{
+  if(timer)return stop();
+  if(tick===run.end){fraction=0;draw(0)}
+  el("play").textContent="Pause";
+  frameTime=performance.now();
+  timer=requestAnimationFrame(animate);
+};
+document.addEventListener("visibilitychange",()=>{if(document.hidden)stop()});
+el("time").oninput=e=>{fraction=Number(e.target.value);draw(fraction);stop()};
+el("reset").onclick=()=>{fraction=0;draw(0);stop()};
+el("open").onclick=()=>select(false,run.slot);
+el("closed").onclick=()=>select(true,run.slot);
+el("personal").onclick=()=>{view(false);updateCamera(mode,"B2")};
+el("dispatch").onclick=()=>view(true);
 for(const button of document.querySelectorAll("[data-slot]")){
-  button.onclick = ()=>select(run.closed,Number(button.dataset.slot));
+  button.onclick=()=>select(run.closed,Number(button.dataset.slot));
 }
 select(false,0);
+updateCamera("map");
+import("./estate.js").then(({mountEstate})=>{
+  engine=mountEstate(el("estate"),run,unavailable);
+  el("loadStatus").hidden=true;
+  updateCamera(preferMap?"map":"street");
+}).catch(error=>{console.error(error);unavailable()});
 </script>
 </body>
 </html>

@@ -2,13 +2,19 @@
 
 [![ROS 2 Jazzy](https://github.com/BotDoge1202/ros2-parcelworks/actions/workflows/ros.yml/badge.svg)](https://github.com/BotDoge1202/ros2-parcelworks/actions/workflows/ros.yml)
 
-**[Try the Punggol delivery simulator](https://botdoge1202.github.io/ros2-parcelworks/)** · No installation needed.
+**[Follow the robots in 3D](https://botdoge1202.github.io/ros2-parcelworks/)** · No installation needed.
 
 It's 6:30 pm. You've just bought 12 kg of rice and household staples, and you're pushing a pram. You could leave the bags at the supermarket and walk home hands-free. But when should you head downstairs, and what if the footbridge is closed?
 
 Parcelworks explores that question in a fictional Singapore estate. Choose the earliest time you can collect at Block 218A. A ROS 2 dispatcher coordinates three robots, and the browser replays the route, shows the handover time and cues you two minutes before arrival.
 
 ![B2 crossing the waterway with groceries as C3 gives way on a path near Block 218A](docs/preview.svg)
+
+## Ride along
+
+Press **Play** to follow B2 from the market to Block 218A. Switch to **C3** for the refrigerated delivery or **A1** for the parcel. Drag across the street view to orbit. Select **Overhead** to track a robot from above or **2D map** to see the whole route. All cameras, the timeline and playback speeds share one simulation clock. **Expand** fills the browser window and Escape restores the layout.
+
+The Three.js scene includes open void decks, lift lobbies, covered linkways, a neighbourhood market, a playground and a waterway with three bridges. The robot positions interpolate along planner edges. A parcel appears on pick-up and disappears at the destination. The camera and scenery are illustrative. They do not change the route calculation.
 
 ## Why Punggol?
 
@@ -85,10 +91,10 @@ cd ../..
 python3 tools/render.py --check
 ```
 
-Open `docs/index.html` directly or [use GitHub Pages](https://botdoge1202.github.io/ros2-parcelworks/). Run `python3 tools/render.py` to regenerate the replay. The artwork and controls are specific to the six included scenarios. Changing the layout, slots or robot names also requires updating the viewer.
+For 3D, [use GitHub Pages](https://botdoge1202.github.io/ros2-parcelworks/) or serve the repository locally with `python3 -m http.server 8080 --directory docs --bind 127.0.0.1` and visit http://127.0.0.1:8080/. Opening the HTML as a local file or using a browser without WebGL 2 preserves the 2D map. The viewer bundles Three.js r178 and RoundedBoxGeometry under the [MIT licence](docs/vendor/THREE-LICENSE.txt) with a local module import. Run `python3 tools/render.py` to regenerate the replay. The artwork and controls are specific to the six included scenarios. Changing the layout, slots or robot names also requires updating the viewer.
 
 ## Validation
 
-GitHub Actions builds the installed package, runs planner tests and checks the replay for drift. A [separate ROS client](ci/smoke.py) checks the map, routes, poses, bridge closure, reset, final positions, invalid time rejection and a new schedule for a 6:45 pm collection. To reproduce it, start a fresh launch with default settings, source the workspace in another terminal and run `python3 ci/smoke.py`.
+Run `node --test ci/motion.test.mjs` with Node 22 to check the camera data against all six planner outputs. GitHub Actions builds the installed package, runs planner tests and checks the replay for drift. A [separate ROS client](ci/smoke.py) checks the map, routes, poses, bridge closure, reset, final positions, invalid time rejection and a new schedule for a 6:45 pm collection. To reproduce it, start a fresh launch with default settings, source the workspace in another terminal and run `python3 ci/smoke.py`.
 
 This project uses synthetic data and sends no commands to physical robots.
