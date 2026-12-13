@@ -1,0 +1,30 @@
+name: ROS 2 Jazzy
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  simulation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    container: ros:jazzy-ros-base
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and test the ROS package
+        run: |
+          source /opt/ros/jazzy/setup.bash
+          colcon build --packages-select parcelworks
+          source install/setup.bash
+          colcon test --packages-select parcelworks --event-handlers console_direct+
+          colcon test-result --verbose
+          ros2 run parcelworks benchmark
+      - name: Verify topics and services across processes
+        run: |
+          source /opt/ros/jazzy/setup.bash
+          source install/setup.bash
+          ros2 launch parcelworks warehouse.launch.py &
+          launcher=$!
+          trap 'kill -INT "$launcher" 2>/dev/null || true' EXIT
+          python3 ci/smoke.py
