@@ -483,10 +483,16 @@ export function mountEstate(canvas, initialRun, onLost) {
       camera.position.set(x+Math.sin(azimuth)*high*.11,high,z+Math.cos(azimuth)*high*.11);
       camera.lookAt(x,0,z);
     }else{
-      const radius=Math.abs(x)<31 && Math.abs(Math.sin(a))>.56 ? 3.05 : 4.9*zoom;
-      camera.position.set(x-Math.sin(a)*radius*Math.cos(elevation),
-        .82+radius*Math.sin(elevation),z-Math.cos(a)*radius*Math.cos(elevation));
-      camera.lookAt(x+1.7*Math.sin(a),1.18,z+1.7*Math.cos(a));
+      // When orbiting sideways on a bridge, raise the eye above the rail.
+      // Keep the default chase distance constant at both bridge ends.
+      const nearBridge=1-T.MathUtils.smoothstep(Math.abs(x),30,37);
+      const sideView=T.MathUtils.smoothstep(Math.abs(Math.cos(a)),.45,.91);
+      const pitch=Math.max(elevation,nearBridge*sideView*.78);
+      const radius=4.9;
+      camera.position.set(x-Math.sin(a)*radius*Math.cos(pitch),
+        .82+radius*Math.sin(pitch),z-Math.cos(a)*radius*Math.cos(pitch));
+      const lead=1.7*Math.cos(pitch);
+      camera.lookAt(x+lead*Math.sin(a),1.18,z+lead*Math.cos(a));
     }
     sky.position.copy(camera.position);
     renderer.render(scene,camera);

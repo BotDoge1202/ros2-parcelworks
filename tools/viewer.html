@@ -98,6 +98,8 @@ h1{font-size:clamp(32px,3.7vw,54px);margin:4px 0 8px}
 .controls{padding:10px 12px}
 #speed{padding:7px;font:600 13px system-ui;border-radius:9px;background:#f2f6f4;border:1px solid var(--line);color:var(--ink)}
 #hud{position:absolute;top:14px;left:14px;background:#102c34e6;color:white;font:600 13px/1.35 system-ui;padding:8px 12px;border-radius:10px;pointer-events:none}
+#ride{position:absolute;bottom:14px;right:14px;box-shadow:0 2px 12px #102c3444;background:var(--green);color:white;border:2px solid white;border-radius:30px;padding:9px 17px}
+#ride:hover{background:var(--ink)}
 #loadStatus{padding:7px 13px;font-size:13px}
 .map.expanded{position:fixed;inset:0;z-index:20;border:none;border-radius:0;display:flex;flex-direction:column;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);overflow:auto}
 body:has(.expanded){overflow:hidden}
@@ -129,6 +131,7 @@ body:has(.expanded){overflow:hidden}
 {{MAP}}
 <canvas id="estate" hidden aria-label="3D neighbourhood delivery. Drag to orbit the selected robot."></canvas>
 <div id="hud" hidden></div>
+<button id="ride" hidden>▶ Start ride</button>
 </div>
 <div id="follow" class="follow" role="group" aria-label="Follow robot" hidden>
 <b>Follow</b>
@@ -236,6 +239,7 @@ function draw(value) {
 function stop() {
   cancelAnimationFrame(timer);
   timer = null;
+  el("ride").hidden=mode==="map" || fraction>0;
   el("play").textContent = tick === run.end ? "Replay" : "Play";
 }
 function view(showFleet){
@@ -307,6 +311,7 @@ function updateCamera(modeName,robot=target){
   draw(tick);
 }
 function refresh(){
+  el("ride").hidden=mode==="map" || !!timer || fraction>0;
   if(!engine || mode==="map")return;
   const trip=run.trips.find(t=>t.name===target);
   const phase=fraction>=arrival(trip)?"At lift lobby":fraction<trip.hold?"At bay":fraction<trip.pickup?"To pick-up":"On board";
@@ -347,7 +352,9 @@ function animate(now){
   else refresh();
   if(timer)timer=requestAnimationFrame(animate);
 }
+el("ride").onclick=()=>el("play").click();
 el("play").onclick=()=>{
+  el("ride").hidden=true;
   if(timer)return stop();
   if(tick===run.end){fraction=0;draw(0)}
   el("play").textContent="Pause";
