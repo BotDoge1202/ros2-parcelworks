@@ -49,7 +49,8 @@ def main():
         until(response.done, service)
         assert response.result().success and "makespan=75" in response.result().message
         check(True, (29, 50, 76))
-    until(lambda: positions[-1].poses[2].position.y == 4.5, "last delivery")
+    until(lambda: positions[-1].poses[2].position.y == 4.5
+          and positions[-1].poses[2].position.x == 52.5, "last delivery")
     assert [(p.position.x, p.position.y) for p in positions[-1].poses] == [
         (73.5, 94.5), (22.5, 55.5), (52.5, 4.5)]
 
