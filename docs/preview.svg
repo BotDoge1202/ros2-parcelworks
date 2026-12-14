@@ -528,7 +528,8 @@
 <circle cx="-41" cy="-33" r="9.8" fill="none" stroke="#d7be94" stroke-width="2"/>
 <path d="M-57 -48L-57 -17" stroke="#4c969e" stroke-width="2.4" stroke-dasharray="1.8 2.5"/>
 <path d="M-54 -12L-30 -12" stroke="#4c969e" stroke-width="2.4" stroke-dasharray="1.8 2.5"/>
-<path d="M-27 -46L-27 -16" stroke="#4c969e" stroke-width="2.4" stroke-dasharray="1.8 2.5"/>
+<path d="M-27 -46L-27 -24" stroke="#4c969e" stroke-width="2.4" stroke-dasharray="1.8 2.5"/>
+<path d="M-27 -24L-27 -16" stroke="#4c969e" stroke-width="2.4" stroke-dasharray="1.8 2.5"/>
 <path d="M-27 -9L-27 35" stroke="#4c969e" stroke-width="2.4" stroke-dasharray="1.8 2.5"/>
 <path d="M-22 -51L19 -51" stroke="#4c969e" stroke-width="2.4" stroke-dasharray="1.8 2.5"/>
 <path d="M-23 39L9 39" stroke="#4c969e" stroke-width="2.4" stroke-dasharray="1.8 2.5"/>

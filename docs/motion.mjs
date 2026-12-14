@@ -3,30 +3,39 @@ export const world = ([x,y]) => [3*x-60,42-3*y];
 const c=Math.cos(31.8*Math.PI/180),s=Math.sin(31.8*Math.PI/180);
 export const project=(x,z)=>[374+2.22*(x*c+z*s),261+2.22*(z*c-x*s)];
 
-export function sample(trip,time) {
-  const {path,pickup}=trip;
-  const end=path.length-1, t=Math.max(0,Math.min(time,end));
-  const i=Math.min(Math.floor(t),end-1), f=t-i;
-  const [ax,az]=world(path[i]), [bx,bz]=world(path[i+1]);
-  const angle=k=>{
-    const [u,v]=path[k], [x,y]=path[k+1];
-    return x===u && y===v ? null : Math.atan2(x-u,v-y);
-  };
-  const heading=k=>{
-    for(let j=k;j<end;j++)if(angle(j)!==null)return angle(j);
-    for(let j=k-1;j>=0;j--)if(angle(j)!==null)return angle(j);
-    return 0;
-  };
-  // Brake into turns, pickup and arrival. Never round a corner through a blocked cell.
-  const yaw=heading(i);
-  const brake=k=>k===0||k===pickup||k===end||angle(k)!==angle(k-1);
-  const u=f+f*(1-f)*((brake(i+1)?f:0)-(brake(i)?1-f:0));
-  const blend=(a,b,k)=>a+Math.atan2(Math.sin(b-a),Math.cos(b-a))*k*k*(3-2*k);
-  let turn=yaw;
-  if(f<.2 && i>0)turn=blend(heading(i-1),yaw,.5+f*2.5);
-  if(f>.8 && i+1<end)turn=blend(yaw,heading(i+1),(f-.8)*2.5);
-  let distance=0;
-  for(let j=0;j<i;j++)if(angle(j)!==null)distance+=3;
-  return {x:ax+(bx-ax)*u,z:az+(bz-az)*u,angle:turn,
-    distance:distance+Math.hypot(bx-ax,bz-az)*u,loaded:t>=pickup && t<end};
+// The ROS 2 planner exports the same sub-tick positions published to RViz.
+// Interpolate on the segment so neither view cuts corners through a shopper.
+const cache=new WeakMap();
+function prepare(trip){
+  const {frames}=trip, distances=[0], headings=[];
+  let lastAngle;
+  for(let i=0;i<frames.length;i++){
+    const [x,z]=frames[i], [a,b]=frames[Math.max(0,i-1)];
+    if(i)distances.push(distances[i-1]+Math.hypot(x-a,z-b));
+    const [u,v]=frames[Math.min(frames.length-1,i+1)];
+    if(u!==a || v!==b)lastAngle=Math.atan2(u-a,v-b);
+    headings.push(lastAngle);
+  }
+  const first=headings.find(h=>h!==undefined)??0;
+  const result={distances,headings:headings.map(h=>h??first)};
+  cache.set(trip,result);
+  return result;
+}
+
+export function passing(trip,t){
+  const i=Math.floor(t);
+  return trip.passes[i]||trip.passes[i-1]||trip.passes[i-2]||0;
+}
+
+export function sample(trip,time){
+  const {frames,steps,pickup}=trip;
+  const {headings,distances}=cache.get(trip)??prepare(trip);
+  const last=frames.length-1, t=Math.max(0,Math.min(time*steps,last));
+  const i=Math.min(Math.floor(t),last-1), f=t-i;
+  const [x,z]=frames[i],[u,v]=frames[i+1];
+  const delta=headings[i+1]-headings[i];
+  return {x:x+(u-x)*f,z:z+(v-z)*f,
+    angle:headings[i]+Math.atan2(Math.sin(delta),Math.cos(delta))*f,
+    distance:distances[i]+(distances[i+1]-distances[i])*f,
+    loaded:t>=pickup*steps && t<last};
 }

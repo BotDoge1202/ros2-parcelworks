@@ -8,8 +8,8 @@ The setting draws on [Geylang Bahru Market and the surrounding blocks in Kallang
 
 ## Try a delivery
 
-1. Add two bags of jasmine rice and choose Block 66. At checkout, compare the ETA with and without the walkway closure beside the amphitheatre. With simulated foot traffic, the detour adds 42 metres. The arrival time shifts from 6:36:20 pm to 6:38:40 pm.
-2. Place the order. The app starts at 6:30 pm. Choose **Follow in 3D** and watch B2 stop for a shopper. An amber ring marks the wait. The same shoppers appear as orange dots on the map. Switch to **Junction** to see cars and buses follow the signals at Kallang Bahru and Geylang Bahru.
+1. Add two bags of jasmine rice and choose Block 66. At checkout, compare the ETA with and without the walkway closure beside the amphitheatre. For immediate collection, the closure changes the delivery from 52.2 m to 93 m and the ETA from 6:36:20 pm to 6:38:10 pm. Leave the walkway open for the first run.
+2. Place the order. The app starts at 6:30 pm. Choose **Follow in 3D** and watch B2 steer around a shopper on the way to the market and twice more after pickup. A teal ring marks a pass. Amber means the robot is waiting for a narrow crossing to clear. The same shoppers appear as orange dots on the map. Switch to **Junction** to see cars and buses follow the signals at Kallang Bahru and Geylang Bahru.
 3. Confirm collection at the marked stop. Try ordering milk next and watch the assignment change. Current orders and recent receipts stay in this browser when local storage is available.
 
 ![Diagram of a planned delivery](docs/preview.svg)
@@ -28,11 +28,13 @@ The basket selects A1 for light orders up to 6 kg, B2 for heavier loads up to 15
 
 The web app selects from 54 plans exported by the same planner used by the ROS 2 node. Three collection blocks (66, 68, 71), three robot classes, three collection times and two walkway states determine the plan. The map and 3D view share one clock. A browser needs no running ROS server. WebGL 2 is only required for the optional 3D view, which uses [Three.js r178](docs/vendor/THREE-LICENSE.txt).
 
-### How robots give way
+### How robots steer around pedestrians
 
-The browser adds 40 animated pedestrians to the ROS 2 routes. Before quoting an ETA, it checks each proposed 3 m move against the space each person will cover during that tick. If a pedestrian comes within 1.38 m of the segment, the robot brakes at the previous waypoint and checks again on the next tick. Robots waiting for a shared cell keep their place in the original reservation order. Both views replay that schedule, including pickup, waiting and arrival.
+The [ROS 2 local planner](src/parcelworks/parcelworks/avoidance.py) predicts the positions of [40 simulated pedestrians](src/parcelworks/parcelworks/pedestrians.py). On a straight stretch with enough space, it evaluates 9 m curves that move 1.4 m or 1.05 m off the centreline, pass the shopper and merge back. The model restricts passing beside the amphitheatre columns to the market side. It keeps the original order of fleet reservations and waits when a pass would be blocked.
 
-Pedestrian paths and signal timing are scripted. Cars and buses use separate carriageways, with an approximate extension where the road extract ends inside the junction. They stay off the delivery paths. The ROS 2 node publishes the base plans. Pedestrian prediction runs in the browser and assumes known trajectories. The simulation omits live sensors, localisation and lift rides.
+Before publishing, the planner checks the closest approach along each pair of moving segments. It requires at least 1.38 m between pedestrian and robot centres and 1.95 m between robot centres. Each tick has eight intervals. ROS publishes the resulting paths and synchronized poses. Both web views replay the same exported positions, including turns, passes and stops. The quoted distance measures the curved path from pickup to delivery.
+
+These clearances, passing areas and walking tracks are simulation assumptions. The planner uses known trajectories at dispatch and when the scenario changes. There is no live sensor input, localisation or physical robot control. Cars and buses use separate carriageways with simulated signals and a short approximate extension at the edge of the map extract.
 
 ## Run locally
 
@@ -66,9 +68,12 @@ ros2 param set /parcelworks service C3
 ros2 param set /parcelworks meet_minutes 15
 ros2 service call /parcelworks/close_walkway std_srvs/srv/SetBool "{data: true}"
 ros2 topic echo /parcelworks/robots --once
+ros2 topic echo /parcelworks/pedestrians --once
+ros2 param set /parcelworks pedestrians false
+ros2 param set /parcelworks pedestrians true
 ros2 service call /parcelworks/reset std_srvs/srv/Trigger "{}"
 ```
 
-In RViz, use the `map` frame. Subscribe to `/parcelworks/map` (OccupancyGrid) and `/parcelworks/path/{A1,B2,C3}` (Path) with transient local durability. The PoseArray at `/parcelworks/robots` lists A1, B2 and C3 in order.
+In RViz, use the `map` frame. Subscribe to `/parcelworks/map` (OccupancyGrid) and `/parcelworks/path/{A1,B2,C3}` (Path) with transient local durability. The PoseArray at `/parcelworks/robots` lists A1, B2 and C3 in order. Add `/parcelworks/pedestrians` as another PoseArray. Toggle `pedestrians` to compare the same delivery with and without a crowd. Each change restarts the scenario.
 
-GitHub Actions builds the installed package, checks for stale exports and runs [a second ROS process](ci/smoke.py) against a fresh default launch to test poses, routes, closure, rescheduling, reset and parameter rejection. Reproduce this last check with `python3 ci/smoke.py` before changing any parameters.
+GitHub Actions builds the installed package, checks for stale exports and runs [a second ROS process](ci/smoke.py) against a fresh default launch to test passing, the crowd toggle, synchronized poses, routes, closure, rescheduling, reset and parameter rejection. Reproduce this last check with `python3 ci/smoke.py` before changing any parameters.

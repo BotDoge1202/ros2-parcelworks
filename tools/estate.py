@@ -13,7 +13,7 @@ GEO["features"].append(dict(kind="road", name="Kallang Bahru", simulated=True,
                                [231, 104.1], [256, 104.7]]))
 # Illustrative canopies. OSM footways give centre lines, not engineering roof outlines.
 GEO["canopies"] = [[-57, -48, -57, -17], [-54, -12, -30, -12],
-                   [-27, -46, -27, -16], [-27, -9, -27, 35],
+                   [-27, -46, -27, -24], [-27, -24, -27, -16], [-27, -9, -27, 35],
                    [-22, -51, 19, -51], [-23, 39, 9, 39]]
 GEO["trees"] = [[x, y] for x in (78, 110) for y in range(-135, 151, 16) if not -8 < y < 28 and not 84 < y < 126]
 GEO["trees"] += [[x, y] for y in (93, 127) for x in range(-159, 170, 17) if not 66 < x < 122]

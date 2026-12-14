@@ -1,8 +1,8 @@
 // Georeferenced district in local metres. Geometry © OpenStreetMap contributors, ODbL.
-import {neighbourhood} from './neighbours.js?v=51';
+import {neighbourhood} from './neighbours.js?v=61';
 import * as T from './vendor/three.module.min.js';
 import { RoundedBoxGeometry } from './vendor/RoundedBoxGeometry.js';
-import { sample, world } from './motion.mjs?v=4';
+import { sample, world, passing } from './motion.mjs?v=61';
 
 const PI = Math.PI, TAU = 2*PI;
 const clamp = T.MathUtils.clamp;
@@ -291,19 +291,29 @@ function district(scene,geo) {
       for(let j=-w/2+.25;j<w/2;j+=4)box(j,1.9,0,.28,3.8,.36,ivory);
     });
   }
+  // Pave the planner's passing bays and keep canopy columns outside them.
+  for(const [x,z,u,v,signs] of geo.bays)segment([x,z],[u,v],len=>{
+    for(const side of signs){
+      const lateral=side*(x===u?-1:1);
+      box(0,-.019,lateral*2.18,len,.057,1.7,0xe2d7c2);
+      box(0,.011,lateral*2.97,len,.009,.1,0xbda893);
+    }
+  });
   // Covered routes use the same segments as the dotted shelter layer on the map.
   for(const [x,z,u,v] of geo.canopies)segment([x,z],[u,v],len=>{
     for(const side of [-1,1]){
-      box(0,3.65,side*.82,len,.115,1.68,0x678791,side*.115);
-      box(0,3.49,side*1.64,len,.17,.11,ivory);
+      const wide=geo.bays.some(([a,b,c,d,signs])=>a===x && c===u && b<v && d>z && signs.includes(-side));
+      const width=wide?3.25:1.64;
+      box(0,3.65,side*width/2,len,.115,width+.04,0x678791,side*.19/width);
+      box(0,3.49,side*width,len,.17,.11,ivory);
       const n=Math.ceil(len/5);
       for(let i=0;i<=n;i++){
         const a=len*i/n-len/2;
         // Leave the three dispatch bays open to the walkway.
         if(x===-57 && [-39,-33,-27].some(bay=>Math.abs((z+v)/2+a-bay)<1.3))continue;
-        pole(a,1.73,side*1.46,.076,3.46,0xe8e4d9);
-        pole(a,.22,side*1.46,.11,.44,0x426077);
-        box(a,3.39,side*.75,.13,.14,1.62,ivory);
+        pole(a,1.73,side*(width-.18),.076,3.46,0xe8e4d9);
+        pole(a,.22,side*(width-.18),.11,.44,0x426077);
+        box(a,3.39,side*width/2,.13,.14,width-.02,ivory);
       }
     }
     for(let i=2;i<len;i+=5)box(i-len/2,3.57,0,1.5,.044,.18,0xfffadc);
@@ -469,15 +479,16 @@ export function mountEstate(canvas, initialRun, onLost, geo) {
   function trail(trip){
     let n=0;
     const transform=new T.Object3D();
-    for(let i=1;i<trip.path.length;i++){
-      const [x,z]=world(trip.path[i-1]), [u,v]=world(trip.path[i]);
-      if(x===u && v===z)continue;
-      for(let j=0;j<2;j++){
-        transform.position.set(x+(u-x)*(j+.5)/2,.048,z+(v-z)*(j+.5)/2);
-        transform.rotation.y=x===u?0:PI/2;
-        transform.updateMatrix();
-        route.setMatrixAt(n++,transform.matrix);
-      }
+    // Lay the trail on the exported curve at regular distance intervals.
+    let next=.7;
+    for(let i=1;i<trip.frames.length;i++){
+      const p=sample(trip,i/trip.steps);
+      if(p.distance<next)continue;
+      next+=1.5;
+      transform.position.set(p.x,.055,p.z);
+      transform.rotation.y=p.angle;
+      transform.updateMatrix();
+      route.setMatrixAt(n++,transform.matrix);
     }
     route.count=n;route.instanceMatrix.needsUpdate=true;
     routeMat.color.set(trip.color);
@@ -498,16 +509,20 @@ export function mountEstate(canvas, initialRun, onLost, geo) {
       if(trip===selected)target=p;
     });
     const {x,z,angle}=target;
-    const a=angle+azimuth;
+    // Keep the camera looking down the path as the robot steers across it.
+    const passingNow=passing(selected,t);
+    const i=Math.min(Math.floor(t),selected.path.length-2);
+    const [ax,az]=world(selected.path[i]), [bx,bz]=world(selected.path[i+1]);
+    const a=(passingNow?Math.atan2(bx-ax,bz-az):angle)+azimuth;
     // Orbit close to the robot at street height. The overhead view clears the roofs.
     routeMat.depthTest=mode!=='above';
     routeMat.transparent=mode==='above';
     route.renderOrder=mode==='above'?4:0;
     labels.visible=mode==='above';
     const yielding=selected.waits?.[Math.floor(t)]==='pedestrian';
-    locator.visible=labels.visible || (yielding && mode==='street');
+    locator.visible=labels.visible || (!!(yielding||passingNow) && mode==='street');
     scene.fog.density=labels.visible ? .0022 : .0056;
-    locator.material.color.set(yielding?0xffb21c:selected.color);
+    locator.material.color.set(passingNow?0x10cda4:yielding?0xffb21c:selected.color);
     locator.position.set(x,labels.visible?1:.055,z);
     locator.material.depthTest=!labels.visible;
     locator.scale.setScalar(labels.visible?2.8*zoom:1.2+.08*Math.sin(t*5));

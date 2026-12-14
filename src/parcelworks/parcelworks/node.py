@@ -10,21 +10,25 @@ from rclpy.qos import DurabilityPolicy, QoSProfile
 from std_srvs.srv import SetBool, Trigger
 
 from .demo import CLASSES, LOBBIES, METRES, ROBOTS, SLOTS, clock, scenario
-from .planner import at, score
+from .planner import score
+from .avoidance import STEPS, crowd_at, ros_xy, trajectories
+from .pedestrians import PEOPLE
 
 
-def pose(path, tick):
-    x, y = at(path, tick)
-    # Headings follow motion, retaining the last heading when parked.
-    i = min(tick, len(path) - 1)
-    while i > 0 and path[i] == path[i - 1]:
-        i -= 1
-    a, b = (path[i - 1], path[i]) if i else (path[0], at(path, 1))
-    angle = atan2(b[1] - a[1], b[0] - a[0])
+def pose(point, angle=0.0):
     p = Pose()
-    p.position.x, p.position.y = (x + 0.5) * METRES, (y + 0.5) * METRES
+    p.position.x, p.position.y = ros_xy(point)
     p.orientation.z, p.orientation.w = sin(angle / 2), cos(angle / 2)
     return p
+
+
+def route_poses(frames):
+    angle = 0.0
+    for i, point in enumerate(frames):
+        a, b = frames[max(i-1, 0)], frames[min(i+1, len(frames)-1)]
+        if a != b:
+            angle = atan2(a[1]-b[1], b[0]-a[0])
+        yield pose(point, angle)
 
 
 class Fleet(Node):
@@ -35,16 +39,18 @@ class Fleet(Node):
         self.paths = {r.name: self.create_publisher(Path, f"~/path/{r.name}", retained)
                       for r in ROBOTS}
         self.poses = self.create_publisher(PoseArray, "~/robots", 10)
+        self.walkers = self.create_publisher(PoseArray, "~/pedestrians", 10)
         self.create_service(SetBool, "~/close_walkway", self.change)
         self.create_service(Trigger, "~/reset", self.reset)
         self.declare_parameter("meet_minutes", 0)
         self.declare_parameter("lobby", "66")
         self.declare_parameter("service", "B2")
+        self.declare_parameter("pedestrians", True)
         self.add_on_set_parameters_callback(self.validate)
         self.add_post_set_parameters_callback(self.replan)
         self.closed = False
         self.restart(False)
-        self.create_timer(0.12, self.advance)
+        self.create_timer(0.16 / STEPS, self.advance)
 
     def validate(self, parameters):
         for p in parameters:
@@ -57,14 +63,17 @@ class Fleet(Node):
         return SetParametersResult(successful=True)
 
     def replan(self, parameters):
-        if any(p.name in ("meet_minutes", "lobby", "service") for p in parameters):
+        if any(p.name in ("meet_minutes", "lobby", "service", "pedestrians") for p in parameters):
             self.restart(self.closed)
 
     def restart(self, closed):
         floor, trips = scenario(closed, self.get_parameter("meet_minutes").value,
                                 self.get_parameter("lobby").value, self.get_parameter("service").value)
-        self.closed, self.trips, self.tick = closed, trips, 0
-        self.finish, total = score(trips)
+        self.people = PEOPLE if self.get_parameter("pedestrians").value else ()
+        motions = trajectories(trips, self.people)
+        self.closed, self.frame = closed, 0
+        self.finish, total = score([m.trip for m in motions])
+        self.routes = []
         grid = OccupancyGrid()
         grid.header.frame_id = "map"
         grid.header.stamp = self.get_clock().now().to_msg()
@@ -75,13 +84,16 @@ class Fleet(Node):
         grid.data = [0 if floor.free((x, y)) else 100
                      for y in range(floor.height) for x in range(floor.width)]
         self.grid_pub.publish(grid)
-        for trip in trips:
+        for motion in motions:
+            trip = motion.trip
+            route = list(route_poses(motion.frames))
+            self.routes.append(route)
             path = Path(header=grid.header)
-            path.poses = [PoseStamped(header=grid.header, pose=pose(trip.path, i))
-                          for i in range(len(trip.path))]
+            path.poses = [PoseStamped(header=grid.header, pose=p) for p in route]
             self.paths[trip.robot.name].publish(path)
             self.get_logger().info(f"{trip.robot.name} -> Blk {LOBBIES[trip.order.drop]} "
-                                   f"at {clock(trip.duration)} for {trip.order.name}")
+                                   f"at {clock(trip.duration)} for {trip.order.name}, "
+                                   f"passes={len(motion.passes)} waits={len(motion.waits)}")
         self.advance()
         return f"walkway_closed={closed} makespan={self.finish} total={total}"
 
@@ -99,9 +111,11 @@ class Fleet(Node):
         positions = PoseArray()
         positions.header.frame_id = "map"
         positions.header.stamp = self.get_clock().now().to_msg()
-        positions.poses = [pose(trip.path, self.tick) for trip in self.trips]
+        positions.poses = [route[min(self.frame, len(route)-1)] for route in self.routes]
+        walkers = crowd_at(self.frame / STEPS, self.people)
+        self.walkers.publish(PoseArray(header=positions.header, poses=[pose(p) for p in walkers]))
         self.poses.publish(positions)
-        self.tick = min(self.tick + 1, self.finish)
+        self.frame = min(self.frame + 1, self.finish * STEPS)
 
 
 def main():

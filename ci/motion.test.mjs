@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { basket, planFor, stage, clock, money } from "../docs/orders.mjs";
-import { sample, world, project } from "../docs/motion.mjs";
-import { withFootTraffic, people, pedestrian, lanesFor, traffic, trafficLight } from "../docs/street.mjs";
+import { sample, world, project, passing } from "../docs/motion.mjs";
+import { people, pedestrian, lanesFor, traffic, trafficLight } from "../docs/street.mjs";
 
 const html = readFileSync(new URL("../docs/index.html", import.meta.url), "utf8");
 const geo=JSON.parse(html.match(/<script type="application\/json" id="geometry">(.*)<\/script>/)[1]);
@@ -29,8 +29,17 @@ for (const run of runs) {
         assert.equal(p.loaded, t>=trip.pickup && t<last);
         assert.ok(p.distance >= distance);
         distance = p.distance;
-        assert.ok((p.x-x)*(p.x-nextX)<=0 && (p.z-z)*(p.z-nextZ)<=0);
-        if (Number.isInteger(t)) assert.deepEqual([p.x,p.z], [x,z]);
+        const lateral = passing(trip,t);
+        if(lateral){
+          const [along,cross]=x===nextX?[p.z-z,p.x-x]:[p.x-x,p.z-z];
+          assert.ok(along*(x===nextX?nextZ-z:nextX-x)>=0 && Math.abs(along)<=3);
+          assert.ok(cross*lateral>=0 && Math.abs(cross)<=1.401);
+          assert.ok(geo.bays.some(([a,b,u,v,sides])=>x>=a && x<=u && z>=b && z<=v &&
+            sides.includes(Math.sign(lateral))));
+        }else{
+          assert.ok((p.x-x)*(p.x-nextX)<=0 && (p.z-z)*(p.z-nextZ)<=0);
+          if (Number.isInteger(t)) assert.deepEqual([p.x,p.z], [x,z]);
+        }
         if (t>=last) assert.deepEqual([p.x,p.z],lobby[trip.lobby]);
         if (t<=trip.hold) assert.equal(distance,0);
         if (run.closed) assert.ok(p.x!==-27 || Math.abs(p.z+27)>=3);
@@ -63,12 +72,6 @@ test("Every checkout selects its own route and advances to collection", () => {
   }
 });
 
-test("Base ROS plan before pedestrian waits for an immediate heavy order at Block 66", () => {
-  const eta=closed=>clock(planFor(runs,{cart:{rice:2},lobby:"66",slot:0,closed}).end);
-  assert.equal(eta(false),"6:35:40 pm");
-  assert.equal(eta(true),"6:38:10 pm");
-});
-
 test("Routes remain outside mapped buildings and finish at the selected frontage",()=>{
 
   const blocks=geo.features.filter(f=>f.kind==='block' && !f.shelter);
@@ -99,47 +102,54 @@ test("Routes remain outside mapped buildings and finish at the selected frontage
     assert.ok(clearance(point,b.p)>.72,'Footprint '+b.id+' at '+point);
 });
 
-test("Foot traffic changes timing while preserving ROS paths and collection stops",()=>{
-  const distinct=path=>path.filter((p,i)=>!i||p.join()!==path[i-1].join());
-  let yields=0,queues=0;
-  for(const base of runs){
-    const run=withFootTraffic(base);
-    const empty=withFootTraffic(base,[]);
-    for(const [i,trip] of run.trips.entries()){
-      const original=base.trips[i];
-      assert.deepEqual(empty.trips[i].path,original.path);
-      assert.deepEqual(distinct(trip.path),distinct(original.path));
-      assert.equal(trip.path.length,original.path.length+trip.delay);
-      assert.deepEqual(world(trip.path[trip.pickup]),[-27,-51]);
-      assert.equal(sample(trip,trip.hold).distance,0);
+test("The browser replays ROS substeps with space for walkers and other robots",()=>{
+  let passes=0,yields=0,queues=0;
+  for(const run of runs){
+    for(const trip of run.trips){
+      const last=trip.path.length-1;
+      assert.equal(trip.frames.length,last*trip.steps+1);
+      assert.deepEqual(trip.frames[trip.pickup*trip.steps],[-27,-51]);
+      const length=sample(trip,last).distance-sample(trip,trip.pickup).distance;
+      assert.ok(Math.abs(length-trip.metres)<=.051);
       for(const [tick,reason] of Object.entries(trip.waits)){
         assert.deepEqual(trip.path[tick],trip.path[+tick+1]);
         if(reason==="pedestrian")yields++;
         else if(reason==="queue")queues++;
       }
+      for(const key of Object.keys(trip.passes)){
+        const t=Number(key);
+        const start=sample(trip,t),end=sample(trip,t+3);
+        assert.deepEqual([start.x,start.z],world(trip.path[t]));
+        assert.deepEqual([end.x,end.z],world(trip.path[t+3]));
+        assert.ok(end.distance-start.distance>9);
+        passes++;
+      }
     }
-    for(let step=0;step<=run.end*8;step++){
-      const t=step/8, walkers=people.map(w=>pedestrian(w,t));
+    for(let step=0;step<=run.end*16;step++){
+      const t=step/16, walkers=people.map(w=>pedestrian(w,t));
       const fleet=run.trips.map(trip=>sample(trip,t));
       for(const bot of fleet){
         for(const person of walkers)assert.ok(Math.hypot(bot.x-person.x,bot.z-person.z)>=1.38);
         for(const other of fleet)if(bot!==other)
-          assert.ok(Math.hypot(bot.x-other.x,bot.z-other.z)>1.5);
+          assert.ok(Math.hypot(bot.x-other.x,bot.z-other.z)>1.95);
       }
     }
   }
-  assert.ok(yields>0 && queues>0);
+  assert.ok(passes>0 && yields>0 && queues>0);
 });
 
-test("A shopper changes the actual checkout ETA and the robot resumes",()=>{
+test("B2 executes a pass on the way to the market and another while loaded",()=>{
   const order={cart:{rice:2},lobby:'66',slot:0,closed:false};
-  const adjusted=runs.map(r=>withFootTraffic(r));
-  const {end,trip}=planFor(adjusted,order);
+  const {end,trip}=planFor(runs,order);
   assert.equal(clock(end),'6:36:20 pm');
-  assert.equal(clock(planFor(adjusted,{...order,closed:true}).end),'6:38:40 pm');
-  assert.equal(trip.waits[9],'pedestrian');
-  assert.equal(sample(trip,9).distance,sample(trip,12).distance);
-  assert.ok(sample(trip,13).distance>sample(trip,12).distance);
+  assert.equal(clock(planFor(runs,{...order,closed:true}).end),'6:38:10 pm');
+  assert.equal(sample(trip,9.5).z,-49.6);
+  assert.equal(sample(trip,22.5).x,-25.6);
+  assert.ok(sample(trip,22.5).loaded);
+  assert.equal(sample(trip,27.5).x,-28.4);
+  assert.equal(trip.waits[32],'pedestrian');
+  assert.equal(sample(trip,32).distance,sample(trip,36).distance);
+  assert.ok(sample(trip,37).distance>sample(trip,36).distance);
   assert.equal(stage(trip,end),4);
 });
 

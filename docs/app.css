@@ -130,3 +130,5 @@ body:has(.expanded){overflow:hidden}
 #givingWay:before{content:"Ⅱ";margin-right:8px;color:#945510}
 .cam .row{flex-wrap:wrap}
 @media(max-width:460px){.cam button{padding:5px;min-height:34px;font-size:11px}.cam .row{gap:3px}#expand{padding:3px;font-size:18px}}
+#givingWay.passing{background:#d1fff3;color:#074940}
+#givingWay.passing:before{content:"↷";color:#087464;font-size:17px;vertical-align:middle}

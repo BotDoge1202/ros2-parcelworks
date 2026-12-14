@@ -1,9 +1,9 @@
 import {products,basket,planFor,stage,money,clock} from './orders.mjs?v=4';
-import {people,pedestrian,withFootTraffic} from './street.mjs?v=51';
-import {sample,world,project} from './motion.mjs?v=4';
+import {people,pedestrian} from './street.mjs?v=61';
+import {sample,passing,project} from './motion.mjs?v=61';
 
 const $=id=>document.getElementById(id);
-const runs=JSON.parse($('plans').textContent).map(run=>withFootTraffic(run));
+const runs=JSON.parse($('plans').textContent);
 const storageKey='parcelworks-kallang-v2';
 const initial={cart:{},lobby:'66',closed:false,slot:0,orders:[],active:null};
 let state=initial;
@@ -102,6 +102,7 @@ function quote(){
   const delay=(end-base.end)*10;
   const extra=[Math.floor(delay/60)?Math.floor(delay/60)+' min':'',delay%60?(delay%60)+' sec':''].filter(Boolean).join(' ');
   $('quote').innerHTML='<strong>Arrives at '+clock(end)+' · '+trip.metres+' m</strong>'+trip.name+' · '+weight(bag.grams)+' · '+descriptions[trip.name]+
+    (Object.keys(trip.passes).length?'<div>Steering around pedestrians on this route</div>':'')+
     (trip.delay?'<div>Includes '+(trip.delay*10)+' sec for pedestrian and robot traffic</div>':'')+
     (state.closed?'<div>Walkway works · '+(delay>0?'Adds '+extra:'No extra wait')+'</div>':'');
 }
@@ -115,7 +116,7 @@ $('place').onclick=()=>{
 let delivery,focus,mode,engine,loading,paused,frame,previous,checkpoint;
 const labels=['Order received','Heading to the market','On the way','Almost there','Ready to collect'];
 const prompts=['Your robot is waiting for its dispatch time.','Your order is being packed at Block 69.','Your order has left the market.','Head to your collection point.','Meet your robot at the marked stop and confirm collection.'];
-const coord=cell=>project(...world(cell));
+let mapPoints;
 const svg=document.querySelector('.stage>svg');
 let zoom=1,offset,drag;
 function positionMap(){
@@ -148,10 +149,11 @@ function makeMap(){
   $('recenter').onclick();
   svg.querySelector('#deliveryLayer')?.remove();
   const {trip,run}=delivery;
-  const points=trip.path.map(coord);
+  const points=trip.frames.map(([x,z])=>project(x,z).map(n=>n.toFixed(2)));
+  mapPoints=points.map(p=>p.join(','));
   const end=points.at(-1).join(' ');
-  const start=points[trip.pickup].join(' ');
-  const poly=points.map(p=>p.join(',')).join(' ');
+  const start=points[trip.pickup*trip.steps].join(' ');
+  const poly=mapPoints.join(' ');
   $('gate').setAttribute('opacity',Number(run.closed));
   svg.insertAdjacentHTML('beforeend','<g id="deliveryLayer"><polyline points="'+poly+'" stroke="white" stroke-width="12" fill="none" stroke-linejoin="round"/><polyline points="'+poly+'" stroke="#0d7657" stroke-width="7" fill="none" stroke-linejoin="round"/><polyline id="covered" stroke="#89ab9c" stroke-width="7" fill="none" stroke-linejoin="round"/>'+
     '<g transform="translate('+start+')"><circle r="14" fill="white" stroke="#095240" stroke-width="5"/><path d="M-6 -6h12V6H-6Z" fill="#095240"/></g>'+
@@ -170,7 +172,7 @@ function updateMap(t){
     dots[w.id].setAttribute('cx',u);dots[w.id].setAttribute('cy',v);
   }
   $('pin').setAttribute('transform','translate('+x+' '+y+')');
-  $('covered').setAttribute('points',trip.path.slice(0,Math.floor(t)+1).map(coord).concat([[x,y]]).map(p=>p.join(',')).join(' '));
+  $('covered').setAttribute('points',mapPoints.slice(0,Math.floor(t*trip.steps)+1).concat(x+','+y).join(' '));
 }
 function present(){
   const order=state.active;
@@ -178,8 +180,11 @@ function present(){
   const {trip,run,end}=delivery;
   const t=order.tick;
   const visible=mode==='street'||mode==='above'?run.trips.find(r=>r.name===focus):trip;
-  const waiting=visible.waits[Math.floor(t)];
-  const note=reason=>reason==='pedestrian'?'Yielding to pedestrian':'Waiting for robot';
+  const action=r=>passing(r,t)?'pass':r.waits[Math.floor(t)];
+  const waiting=action(visible);
+  const note=reason=>reason==='pass'?'Passing a pedestrian':
+    reason==='pedestrian'?'Yielding to pedestrian':'Waiting for robot';
+  $('givingWay').classList.toggle('passing',waiting==='pass');
   $('givingWay').hidden=!waiting || mode==='junction';
   if(waiting)$('givingWay').textContent=note(waiting);
   if(mode==='map')updateMap(t);
@@ -191,11 +196,12 @@ function present(){
     if($('hud').textContent!==status)$('hud').textContent=status;
   }
   const n=stage(trip,t);
-  const reason=trip.waits[Math.floor(t)];
+  const reason=action(trip);
   const phase=reason?note(reason):labels[n];
   if($('phase').textContent!==phase){
     $('phase').textContent=phase;
-    $('next').textContent=reason==='pedestrian'?'Your robot will move once the pedestrian is clear.':
+    $('next').textContent=reason==='pass'?'Your robot is steering around a shopper and will rejoin the path.':
+      reason==='pedestrian'?'Your robot will move once the pedestrian is clear.':
       reason?'Your robot is waiting for the path ahead to clear.':prompts[n];
   }
   $('progress').firstElementChild.style.width=(t/end*100)+'%';
@@ -248,7 +254,7 @@ async function camera(next){
     if(loading)return;
     loading=true;$('followBtn').textContent='Loading…';
     try{
-      const {mountEstate}=await import('./estate.js?v=51');
+      const {mountEstate}=await import('./estate.js?v=61');
       if(!state.active || desired==='map')return;
       engine=mountEstate($('estate'),delivery.run,unavailable,JSON.parse($('geometry').textContent));
     }catch{unavailable();return}
