@@ -6,6 +6,11 @@ import math
 from parcelworks.demo import CLOSURE, LINKS, METRES
 
 GEO = json.loads(Path(__file__).with_name("geylang-bahru.json").read_text(encoding="utf8"))
+# The clipped extract ends one carriageway inside the junction. Continue it
+# parallel to the opposite carriageway so simulated traffic can clear the box.
+GEO["features"].append(dict(kind="road", name="Kallang Bahru", simulated=True,
+                            p=[[101.79, 105.11], [125, 102.5], [161, 102.8],
+                               [231, 104.1], [256, 104.7]]))
 # Illustrative canopies. OSM footways give centre lines, not engineering roof outlines.
 GEO["canopies"] = [[-57, -48, -57, -17], [-54, -12, -30, -12],
                    [-27, -46, -27, -16], [-27, -9, -27, 35],

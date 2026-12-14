@@ -3,8 +3,10 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { basket, planFor, stage, clock, money } from "../docs/orders.mjs";
 import { sample, world, project } from "../docs/motion.mjs";
+import { withFootTraffic, people, pedestrian, lanesFor, traffic, trafficLight } from "../docs/street.mjs";
 
 const html = readFileSync(new URL("../docs/index.html", import.meta.url), "utf8");
+const geo=JSON.parse(html.match(/<script type="application\/json" id="geometry">(.*)<\/script>/)[1]);
 const runs = JSON.parse(html.match(/<script id="plans" type="application\/json">(.*)<\/script>/)[1]);
 assert.equal(runs.length, 54);
 
@@ -61,14 +63,14 @@ test("Every checkout selects its own route and advances to collection", () => {
   }
 });
 
-test("Walkway works delay an immediate heavy order at Block 66", () => {
+test("Base ROS plan before pedestrian waits for an immediate heavy order at Block 66", () => {
   const eta=closed=>clock(planFor(runs,{cart:{rice:2},lobby:"66",slot:0,closed}).end);
   assert.equal(eta(false),"6:35:40 pm");
   assert.equal(eta(true),"6:38:10 pm");
 });
 
 test("Routes remain outside mapped buildings and finish at the selected frontage",()=>{
-  const geo=JSON.parse(html.match(/<script type="application\/json" id="geometry">(.*)<\/script>/)[1]);
+
   const blocks=geo.features.filter(f=>f.kind==='block' && !f.shelter);
   const clearance=([x,z],poly)=>{
     let inside=false, nearest=Infinity;
@@ -89,6 +91,79 @@ test("Routes remain outside mapped buildings and finish at the selected frontage
       points.set(x+','+z,[x,z]);
     }
   }
+  for(const person of people)for(let i=0;i<=person.length*2;i++){
+    const {x,z}=pedestrian(person,person.mid-person.span/2+i/(2*person.speed));
+    for(const b of blocks)assert.ok(clearance([x,z],b.p)>.2,'Walker '+person.id+' near '+b.id);
+  }
   for(const point of points.values())for(const b of blocks)
     assert.ok(clearance(point,b.p)>.72,'Footprint '+b.id+' at '+point);
+});
+
+test("Foot traffic changes timing while preserving ROS paths and collection stops",()=>{
+  const distinct=path=>path.filter((p,i)=>!i||p.join()!==path[i-1].join());
+  let yields=0,queues=0;
+  for(const base of runs){
+    const run=withFootTraffic(base);
+    const empty=withFootTraffic(base,[]);
+    for(const [i,trip] of run.trips.entries()){
+      const original=base.trips[i];
+      assert.deepEqual(empty.trips[i].path,original.path);
+      assert.deepEqual(distinct(trip.path),distinct(original.path));
+      assert.equal(trip.path.length,original.path.length+trip.delay);
+      assert.deepEqual(world(trip.path[trip.pickup]),[-27,-51]);
+      assert.equal(sample(trip,trip.hold).distance,0);
+      for(const [tick,reason] of Object.entries(trip.waits)){
+        assert.deepEqual(trip.path[tick],trip.path[+tick+1]);
+        if(reason==="pedestrian")yields++;
+        else if(reason==="queue")queues++;
+      }
+    }
+    for(let step=0;step<=run.end*8;step++){
+      const t=step/8, walkers=people.map(w=>pedestrian(w,t));
+      const fleet=run.trips.map(trip=>sample(trip,t));
+      for(const bot of fleet){
+        for(const person of walkers)assert.ok(Math.hypot(bot.x-person.x,bot.z-person.z)>=1.38);
+        for(const other of fleet)if(bot!==other)
+          assert.ok(Math.hypot(bot.x-other.x,bot.z-other.z)>1.5);
+      }
+    }
+  }
+  assert.ok(yields>0 && queues>0);
+});
+
+test("A shopper changes the actual checkout ETA and the robot resumes",()=>{
+  const order={cart:{rice:2},lobby:'66',slot:0,closed:false};
+  const adjusted=runs.map(r=>withFootTraffic(r));
+  const {end,trip}=planFor(adjusted,order);
+  assert.equal(clock(end),'6:36:20 pm');
+  assert.equal(clock(planFor(adjusted,{...order,closed:true}).end),'6:38:40 pm');
+  assert.equal(trip.waits[9],'pedestrian');
+  assert.equal(sample(trip,9).distance,sample(trip,12).distance);
+  assert.ok(sample(trip,13).distance>sample(trip,12).distance);
+  assert.equal(stage(trip,end),4);
+});
+
+test("Cars and buses clear the junction on separate phases with room to queue",()=>{
+  const lanes=lanesFor(geo);
+  for(const lane of lanes){
+    assert.ok(lane.nodes[0][0]<lane.centre-100 && lane.nodes.at(-1)[0]>lane.centre+100);
+  }
+  const crossings=new Set();
+  for(let t=0;t<64;t+=.125){
+    const cars=traffic(lanes,t);
+    assert.ok(cars.length<=64);
+    const axes=new Set();
+    for(const car of cars){
+      const lane=lanes[car.index];
+      if(Math.abs(car.travelled)<15)axes.add(lane.axis);
+      if(Math.abs(car.travelled)<1){
+        crossings.add(car.index+'-'+car.bus);
+        assert.notEqual(trafficLight(lane,t),'red');
+      }
+      for(const other of cars)if(other!==car && car.index===other.index)
+        assert.ok(Math.abs(car.travelled-other.travelled)>14.9);
+    }
+    assert.ok(axes.size<=1);
+  }
+  assert.equal(crossings.size,8);
 });

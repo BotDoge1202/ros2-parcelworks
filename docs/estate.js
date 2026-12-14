@@ -1,4 +1,5 @@
 // Georeferenced district in local metres. Geometry © OpenStreetMap contributors, ODbL.
+import {neighbourhood} from './neighbours.js?v=51';
 import * as T from './vendor/three.module.min.js';
 import { RoundedBoxGeometry } from './vendor/RoundedBoxGeometry.js';
 import { sample, world } from './motion.mjs?v=4';
@@ -298,6 +299,8 @@ function district(scene,geo) {
       const n=Math.ceil(len/5);
       for(let i=0;i<=n;i++){
         const a=len*i/n-len/2;
+        // Leave the three dispatch bays open to the walkway.
+        if(x===-57 && [-39,-33,-27].some(bay=>Math.abs((z+v)/2+a-bay)<1.3))continue;
         pole(a,1.73,side*1.46,.076,3.46,0xe8e4d9);
         pole(a,.22,side*1.46,.11,.44,0x426077);
         box(a,3.39,side*.75,.13,.14,1.62,ivory);
@@ -313,15 +316,20 @@ function district(scene,geo) {
     pole(i*19,4,100,.095,8,0x5b7176);
     box(i*19,7.93,101,.26,.11,2.38,0x647680);
   }
-  for(let j=0;j<28;j++){
-    const d=(j%14)*13-96;
-    local(j<14?90:d,j<14?d:106,j<14?0:PI/2,()=>{
-      const tint=[ivory,0x506980,0xbe593c,0x488982,0x293142][j%5];
-      box(0,.61,0,1.88,.77,4.32,tint);
-      box(0,1.14,0,1.69,.64,2.44,0x3c5362);
-      box(0,1.49,0,1.78,.13,2.55,tint);
-      for(const x of [-.89,.89])for(const z of [-1.36,1.36])pole(x,.29,z,.32,.21,dark,0,0,PI/2);
-    });
+  // Bridge the individual kerbs and path segments with continuous asphalt.
+  box(95,.012,111,43,.044,43,0x54616a);
+  for(const side of [-1,1]){
+    box(95+side*12.5,.04,111,.2,.009,25,0xffca32);
+    box(95,.04,111+side*12.5,25,.009,.2,0xffca32);
+    box(95,.04,111,.18,.009,25*Math.SQRT2,0xffca32,0,side*PI/4);
+    for(let i=-12;i<=12;i++){
+      box(95+i,.04,111+side*17,.43,.009,3.2,ivory);
+      box(95+side*17,.04,111+i,3.2,.009,.43,ivory);
+    }
+  }
+  // Stop lines on the four approaches.
+  for(const [x,z,yaw] of [[73,105,-PI/2],[117,118,PI/2],[102,89,PI],[88,133,0]]){
+    local(x,z,yaw,()=>box(0,-.038,0,9.4,.014,.33,ivory));
   }
   for(const [x,z,yaw,txt] of [[75,90,0,'Kallang Bahru'],[79,82,PI/2,'Geylang Bahru'],[47,37,PI,'GB POINT']]){
     pole(x,1.55,z,.07,3.1,dark);
@@ -434,6 +442,7 @@ export function mountEstate(canvas, initialRun, onLost, geo) {
   sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-.00023;sun.shadow.normalBias=.07;
   scene.add(sun);
   const gate=district(scene,geo);
+  const animateStreet=neighbourhood(scene,geo,panel);
   // Always face the viewer. Keep these navigation labels out of the street view.
   const labels=new T.Group();
   for(const [title,x,y,z] of [['66',-39,17,25],['67',-68,17,-62],['68',3,56,-61],
@@ -478,6 +487,7 @@ export function mountEstate(canvas, initialRun, onLost, geo) {
     const selected=run.trips.find(trip=>trip.name===active);
     if(trailKey!==selected){trail(selected);trailKey=selected}
     gate.visible=run.closed;
+    animateStreet(t);
     let target;
     run.trips.forEach((trip,i)=>{
       const p=sample(trip,t);
@@ -493,13 +503,20 @@ export function mountEstate(canvas, initialRun, onLost, geo) {
     routeMat.depthTest=mode!=='above';
     routeMat.transparent=mode==='above';
     route.renderOrder=mode==='above'?4:0;
-    labels.visible=locator.visible=mode==='above';
+    labels.visible=mode==='above';
+    const yielding=selected.waits?.[Math.floor(t)]==='pedestrian';
+    locator.visible=labels.visible || (yielding && mode==='street');
     scene.fog.density=labels.visible ? .0022 : .0056;
-    locator.material.color.set(selected.color);
-    locator.position.set(x,1,z);
-    locator.scale.setScalar(2.8*zoom);
-    if(mode==='above'){
-      const high=clamp(145*zoom,95,235);
+    locator.material.color.set(yielding?0xffb21c:selected.color);
+    locator.position.set(x,labels.visible?1:.055,z);
+    locator.material.depthTest=!labels.visible;
+    locator.scale.setScalar(labels.visible?2.8*zoom:1.2+.08*Math.sin(t*5));
+    if(mode==='junction'){
+      const distance=29*zoom;
+      camera.position.set(95+Math.sin(azimuth)*distance,13*zoom,111+Math.cos(azimuth)*distance);
+      camera.lookAt(95,1,111);
+    }else if(mode==='above'){
+      const high=clamp(145*zoom,95,275);
       camera.position.set(x+Math.sin(azimuth)*high*.48,high,z+Math.cos(azimuth)*high*.48);
       camera.lookAt(x,0,z);
     }else{
@@ -541,7 +558,7 @@ export function mountEstate(canvas, initialRun, onLost, geo) {
     if(!drag||drag.id!==e.pointerId)return;
     azimuth=drag.azimuth-(e.clientX-drag.x)*.009;
     if(mode==='street')elevation=clamp(drag.elevation+(e.clientY-drag.y)*.006,.14,.49);
-    else zoom=clamp(drag.zoom+(e.clientY-drag.y)*.005,.66,1.65);
+    else zoom=clamp(drag.zoom+(e.clientY-drag.y)*.005,.66,1.9);
     render();
   });
   canvas.addEventListener('lostpointercapture',()=>{drag=null});
@@ -549,7 +566,7 @@ export function mountEstate(canvas, initialRun, onLost, geo) {
   return {
     draw(value,next){run=next;t=value;render()},
     focus(name,style){
-      mode=style;active=name;azimuth=mode==='street' ? .07 : -geo.degrees*PI/180;elevation=.32;zoom=1;
+      mode=style;active=name;azimuth=mode==='street' ? .07 : mode==='junction' ? .8 : -geo.degrees*PI/180;elevation=.32;zoom=1;
       render();
     },
     show(visible){enabled=visible;if(visible)resize()},

@@ -6,7 +6,7 @@
 <title>Parcelworks · Geylang Bahru Market</title>
 <meta name="theme-color" content="#08644d">
 <meta name="description" content="Order a local favourite from a simulated Geylang Bahru market and follow your ROS 2 delivery robot on the map or in 3D.">
-<link rel="stylesheet" href="app.css?v=41">
+<link rel="stylesheet" href="app.css?v=51">
 </head>
 <body>
 <header><div class="wrap bar">
@@ -51,7 +51,7 @@
 <div class="layout">
 <div class="panel map" id="mapPanel">
 <div class="line cam"><div class="row">
-<button id="mapBtn" aria-pressed="true">Map</button><button id="followBtn" aria-pressed="false">Follow in 3D</button><button id="aboveBtn" aria-pressed="false" hidden>Overhead</button></div>
+<button id="mapBtn" aria-pressed="true">Map</button><button id="followBtn" aria-pressed="false">Follow in 3D</button><button id="aboveBtn" aria-pressed="false" hidden>Overhead</button><button id="junctionBtn" aria-pressed="false" hidden>Junction</button></div>
 <button id="expand" aria-label="Expand view">⛶</button></div>
 <div class="stage">
 {{MAP}}
@@ -59,6 +59,7 @@
 <div id="zoom"><button id="near" aria-label="Zoom in">+</button><button id="far" aria-label="Zoom out">−</button><button id="recenter" aria-label="Centre delivery">◎</button></div>
 <span id="compass" aria-hidden="true">▲ N</span>
 <canvas hidden id="estate" aria-label="3D delivery in Geylang Bahru. Drag to orbit."></canvas>
+<span id="givingWay" hidden></span>
 <span class="hud" id="hud" hidden></span>
 </div>
 <div class="credits"><span><i></i> Approx. shelter</span><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap contributors</a></div>
@@ -88,5 +89,5 @@
 <dialog id="confirm"><h2>Cancel this order?</h2><p>The robot will stop. Your items will go back in your basket.</p><div class="row"><button id="keep">Keep tracking</button><button class="primary" id="yes">Cancel order</button></div></dialog>
 <div id="toast" role="status" hidden></div>
 <script id="plans" type="application/json">{{DATA}}</script>
-<script type="module" src="app.js?v=41"></script>
+<script type="module" src="app.js?v=51"></script>
 </body></html>

@@ -10,7 +10,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node --check docs/estate.js && node --test ci/motion.test.mjs
+      - run: node --check docs/estate.js && node --check docs/neighbours.js && node --check docs/app.js && node --test ci/motion.test.mjs
   simulation:
     runs-on: ubuntu-latest
     timeout-minutes: 12

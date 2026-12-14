@@ -1,8 +1,9 @@
 import {products,basket,planFor,stage,money,clock} from './orders.mjs?v=4';
+import {people,pedestrian,withFootTraffic} from './street.mjs?v=51';
 import {sample,world,project} from './motion.mjs?v=4';
 
 const $=id=>document.getElementById(id);
-const runs=JSON.parse($('plans').textContent);
+const runs=JSON.parse($('plans').textContent).map(run=>withFootTraffic(run));
 const storageKey='parcelworks-kallang-v2';
 const initial={cart:{},lobby:'66',closed:false,slot:0,orders:[],active:null};
 let state=initial;
@@ -101,7 +102,8 @@ function quote(){
   const delay=(end-base.end)*10;
   const extra=[Math.floor(delay/60)?Math.floor(delay/60)+' min':'',delay%60?(delay%60)+' sec':''].filter(Boolean).join(' ');
   $('quote').innerHTML='<strong>Arrives at '+clock(end)+' · '+trip.metres+' m</strong>'+trip.name+' · '+weight(bag.grams)+' · '+descriptions[trip.name]+
-    (state.closed?'<div>Walkway works · '+(delay>0?'Adds '+extra:'No delay to your handover')+'</div>':'');
+    (trip.delay?'<div>Includes '+(trip.delay*10)+' sec for pedestrian and robot traffic</div>':'')+
+    (state.closed?'<div>Walkway works · '+(delay>0?'Adds '+extra:'No extra wait')+'</div>':'');
 }
 $('slot').onchange=$('works').onchange=quote;
 $('place').onclick=()=>{
@@ -154,12 +156,19 @@ function makeMap(){
   svg.insertAdjacentHTML('beforeend','<g id="deliveryLayer"><polyline points="'+poly+'" stroke="white" stroke-width="12" fill="none" stroke-linejoin="round"/><polyline points="'+poly+'" stroke="#0d7657" stroke-width="7" fill="none" stroke-linejoin="round"/><polyline id="covered" stroke="#89ab9c" stroke-width="7" fill="none" stroke-linejoin="round"/>'+
     '<g transform="translate('+start+')"><circle r="14" fill="white" stroke="#095240" stroke-width="5"/><path d="M-6 -6h12V6H-6Z" fill="#095240"/></g>'+
     '<g transform="translate('+end+')"><circle r="17" fill="white"/><circle r="12" fill="#de5426"/><path d="M-6 0l6-6 6 6v6H-6Z" fill="white"/></g>'+
+    '<g id="walkers" aria-hidden="true" fill="#cd6916" stroke="white" stroke-width="1.45">'+
+    people.map(()=>'<circle r="3.2"/>').join('')+'</g>'+
     '<g id="pin"><circle r="26" fill="#106b5030"/><circle r="18" fill="#123d35" stroke="white" stroke-width="4"/><text text-anchor="middle" y="6" fill="white" font-size="16" font-weight="bold">'+trip.name+'</text></g></g>');
 }
 function updateMap(t){
   const {trip}=delivery;
   const p=sample(trip,t);
   const [x,y]=project(p.x,p.z);
+  const dots=$('walkers').children;
+  for(const w of people){
+    const h=pedestrian(w,t),[u,v]=project(h.x,h.z);
+    dots[w.id].setAttribute('cx',u);dots[w.id].setAttribute('cy',v);
+  }
   $('pin').setAttribute('transform','translate('+x+' '+y+')');
   $('covered').setAttribute('points',trip.path.slice(0,Math.floor(t)+1).map(coord).concat([[x,y]]).map(p=>p.join(',')).join(' '));
 }
@@ -168,16 +177,26 @@ function present(){
   if(!order)return;
   const {trip,run,end}=delivery;
   const t=order.tick;
+  const visible=mode==='street'||mode==='above'?run.trips.find(r=>r.name===focus):trip;
+  const waiting=visible.waits[Math.floor(t)];
+  const note=reason=>reason==='pedestrian'?'Yielding to pedestrian':'Waiting for robot';
+  $('givingWay').hidden=!waiting || mode==='junction';
+  if(waiting)$('givingWay').textContent=note(waiting);
   if(mode==='map')updateMap(t);
   else{
     engine.draw(t,run);
     const watched=run.trips.find(r=>r.name===focus);
-    const status=focus+' · Blk '+watched.lobby+' · '+labels[stage(watched,t)];
+    const status=mode==='junction'?'Kallang Bahru × Geylang Bahru':
+      focus+' · Blk '+watched.lobby+(waiting?'':' · '+labels[stage(watched,t)]);
     if($('hud').textContent!==status)$('hud').textContent=status;
   }
   const n=stage(trip,t);
-  if($('phase').textContent!==labels[n]){
-    $('phase').textContent=labels[n];$('next').textContent=prompts[n];
+  const reason=trip.waits[Math.floor(t)];
+  const phase=reason?note(reason):labels[n];
+  if($('phase').textContent!==phase){
+    $('phase').textContent=phase;
+    $('next').textContent=reason==='pedestrian'?'Your robot will move once the pedestrian is clear.':
+      reason?'Your robot is waiting for the path ahead to clear.':prompts[n];
   }
   $('progress').firstElementChild.style.width=(t/end*100)+'%';
   $('time').textContent=clock(Math.floor(t));
@@ -229,7 +248,7 @@ async function camera(next){
     if(loading)return;
     loading=true;$('followBtn').textContent='Loading…';
     try{
-      const {mountEstate}=await import('./estate.js?v=41');
+      const {mountEstate}=await import('./estate.js?v=51');
       if(!state.active || desired==='map')return;
       engine=mountEstate($('estate'),delivery.run,unavailable,JSON.parse($('geometry').textContent));
     }catch{unavailable();return}
@@ -239,9 +258,10 @@ async function camera(next){
   const flat=mode==='map';
   $('zoom').hidden=$('compass').hidden=!flat;
   svg.style.display=flat?'block':'none';
-  $('estate').hidden=$('hud').hidden=$('robots').hidden=$('aboveBtn').hidden=flat;
+  $('estate').hidden=$('hud').hidden=$('robots').hidden=$('aboveBtn').hidden=$('junctionBtn').hidden=flat;
   $('mapBtn').setAttribute('aria-pressed',flat);
   $('followBtn').setAttribute('aria-pressed',mode==='street');
+  $('junctionBtn').setAttribute('aria-pressed',mode==='junction');
   $('aboveBtn').setAttribute('aria-pressed',mode==='above');
   for(const b of $('robots').children)b.setAttribute('aria-pressed',b.dataset.robot===focus);
   engine?.show(!flat);
@@ -253,9 +273,10 @@ function unavailable(){
   $('fallback').textContent='3D needs WebGL 2. You can keep following your robot on this map.';
   camera('map');
 }
-$('robots').onclick=e=>{if(e.target.dataset.robot){focus=e.target.dataset.robot;camera(mode)}};
+$('robots').onclick=e=>{if(e.target.dataset.robot){focus=e.target.dataset.robot;camera(mode==='junction'?'street':mode)}};
 $('mapBtn').onclick=()=>{focus=delivery.trip.name;camera('map')};
 $('followBtn').onclick=()=>camera('street');
+$('junctionBtn').onclick=()=>camera('junction');
 $('aboveBtn').onclick=()=>camera('above');
 function expand(on){
   $('mapPanel').classList.toggle('expanded',on);

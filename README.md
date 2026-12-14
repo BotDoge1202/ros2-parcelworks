@@ -8,8 +8,8 @@ The setting draws on [Geylang Bahru Market and the surrounding blocks in Kallang
 
 ## Try a delivery
 
-1. Add two bags of jasmine rice and choose Block 66. At checkout, compare the ETA with and without the walkway closure beside the amphitheatre. In the default three-robot schedule the detour adds 42 metres and 2 minutes 30 seconds to the immediate delivery.
-2. Place the order. The app starts at 6:30 pm. Track your robot on the map or choose **Follow in 3D** to ride along, orbit the camera or switch robots.
+1. Add two bags of jasmine rice and choose Block 66. At checkout, compare the ETA with and without the walkway closure beside the amphitheatre. With simulated foot traffic, the detour adds 42 metres. The arrival time shifts from 6:36:20 pm to 6:38:40 pm.
+2. Place the order. The app starts at 6:30 pm. Choose **Follow in 3D** and watch B2 stop for a shopper. An amber ring marks the wait. The same shoppers appear as orange dots on the map. Switch to **Junction** to see cars and buses follow the signals at Kallang Bahru and Geylang Bahru.
 3. Confirm collection at the marked stop. Try ordering milk next and watch the assignment change. Current orders and recent receipts stay in this browser when local storage is available.
 
 ![Diagram of a planned delivery](docs/preview.svg)
@@ -28,7 +28,11 @@ The basket selects A1 for light orders up to 6 kg, B2 for heavier loads up to 15
 
 The web app selects from 54 plans exported by the same planner used by the ROS 2 node. Three collection blocks (66, 68, 71), three robot classes, three collection times and two walkway states determine the plan. The map and 3D view share one clock. A browser needs no running ROS server. WebGL 2 is only required for the optional 3D view, which uses [Three.js r178](docs/vendor/THREE-LICENSE.txt).
 
-The model assumes known paths, fixed speeds and perfectly timed moves. It does not model pedestrians, lift rides or real localisation. Searching robot priority orders is practical here because the fleet is small.
+### How robots give way
+
+The browser adds 40 animated pedestrians to the ROS 2 routes. Before quoting an ETA, it checks each proposed 3 m move against the space each person will cover during that tick. If a pedestrian comes within 1.38 m of the segment, the robot brakes at the previous waypoint and checks again on the next tick. Robots waiting for a shared cell keep their place in the original reservation order. Both views replay that schedule, including pickup, waiting and arrival.
+
+Pedestrian paths and signal timing are scripted. Cars and buses use separate carriageways, with an approximate extension where the road extract ends inside the junction. They stay off the delivery paths. The ROS 2 node publishes the base plans. Pedestrian prediction runs in the browser and assumes known trajectories. The simulation omits live sensors, localisation and lift rides.
 
 ## Run locally
 

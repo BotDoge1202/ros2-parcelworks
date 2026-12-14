@@ -128,6 +128,7 @@
 <polyline points="101.74,-118.17 101.9,-95.65 102.0,-54.24" fill="none" stroke="#c9d6ce" stroke-width="11.7"/>
 <polyline points="102.37,-223.63 108.53,-223.62 142.25,-223.57" fill="none" stroke="#c9d6ce" stroke-width="11.7"/>
 <polyline points="237.89,-111.02 261.0,-49.61" fill="none" stroke="#c9d6ce" stroke-width="11.7"/>
+<polyline points="101.79,105.11 125,102.5 161,102.8 231,104.1 256,104.7" fill="none" stroke="#c9d6ce" stroke-width="11.7"/>
 <polyline points="-333.55,56.31 -329.94,45.14 -312.27,13.41 -282.85,-38.7 -263.68,-71.75 -252.64,-90.24 -238.56,-115.87 -189.82,-200.45 -149.8,-270.55 -145.62,-277.9 -133.48,-298.6 -114.79,-330.39 -104.31,-348.25 -99.63,-356.28 -96.21,-362.41 -92.74,-368.59 -87.47,-377.64 -83.58,-387.14" fill="none" stroke="#c9d6ce" stroke-width="3.4000000000000004"/>
 <polyline points="-140.51,125.54 -140.39,120.0 -140.03,106.29 -140.39,98.34" fill="none" stroke="#c9d6ce" stroke-width="3.4000000000000004"/>
 <polyline points="224.97,-20.77 225.14,-29.4 243.99,-30.07 263.68,-30.49 263.89,-45.12 352.7,-42.46" fill="none" stroke="#c9d6ce" stroke-width="3.4000000000000004"/>
@@ -283,6 +284,7 @@
 <polyline points="101.74,-118.17 101.9,-95.65 102.0,-54.24" fill="none" stroke="#ffffff" stroke-width="10.5"/>
 <polyline points="102.37,-223.63 108.53,-223.62 142.25,-223.57" fill="none" stroke="#ffffff" stroke-width="10.5"/>
 <polyline points="237.89,-111.02 261.0,-49.61" fill="none" stroke="#ffffff" stroke-width="10.5"/>
+<polyline points="101.79,105.11 125,102.5 161,102.8 231,104.1 256,104.7" fill="none" stroke="#ffffff" stroke-width="10.5"/>
 <polyline points="-333.55,56.31 -329.94,45.14 -312.27,13.41 -282.85,-38.7 -263.68,-71.75 -252.64,-90.24 -238.56,-115.87 -189.82,-200.45 -149.8,-270.55 -145.62,-277.9 -133.48,-298.6 -114.79,-330.39 -104.31,-348.25 -99.63,-356.28 -96.21,-362.41 -92.74,-368.59 -87.47,-377.64 -83.58,-387.14" fill="none" stroke="#ffffff" stroke-width="2.2"/>
 <polyline points="-140.51,125.54 -140.39,120.0 -140.03,106.29 -140.39,98.34" fill="none" stroke="#ffffff" stroke-width="2.2"/>
 <polyline points="224.97,-20.77 225.14,-29.4 243.99,-30.07 263.68,-30.49 263.89,-45.12 352.7,-42.46" fill="none" stroke="#ffffff" stroke-width="2.2"/>
@@ -362,6 +364,7 @@
 <polyline points="101.74,-118.17 101.9,-95.65 102.0,-54.24" fill="none" stroke="#d3d8d6" stroke-width=".65" stroke-dasharray="3 3"/>
 <polyline points="102.37,-223.63 108.53,-223.62 142.25,-223.57" fill="none" stroke="#d3d8d6" stroke-width=".65" stroke-dasharray="3 3"/>
 <polyline points="237.89,-111.02 261.0,-49.61" fill="none" stroke="#d3d8d6" stroke-width=".65" stroke-dasharray="3 3"/>
+<polyline points="101.79,105.11 125,102.5 161,102.8 231,104.1 256,104.7" fill="none" stroke="#d3d8d6" stroke-width=".65" stroke-dasharray="3 3"/>
 <use href="#canopy" x="78" y="-135"/>
 <use href="#canopy" x="78" y="-119"/>
 <use href="#canopy" x="78" y="-103"/>
