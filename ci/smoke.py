@@ -37,7 +37,7 @@ def main():
             assert len(snapshots["path/" + name].poses) == count
         assert all(len(p.poses) == 3 for p in positions)
 
-    check(False, (17, 17, 23))
+    check(False, (23, 17, 24))
     for service, kind, request in [
         ("close_bridge", SetBool, SetBool.Request(data=True)), ("reset", Trigger, Trigger.Request())
     ]:
@@ -47,11 +47,11 @@ def main():
         positions.clear()
         response = client.call_async(request)
         until(response.done, service)
-        assert response.result().success and "makespan=28" in response.result().message
-        check(True, (17, 25, 29))
-    until(lambda: positions[-1].poses[2].position.x == 330.0, "last delivery")
+        assert response.result().success and "makespan=24" in response.result().message
+        check(True, (23, 25, 24))
+    until(lambda: positions[-1].poses[1].position.x == 10.0 and positions[-1].poses[1].position.y == 110.0, "last delivery")
     assert [(p.position.x, p.position.y) for p in positions[-1].poses] == [
-        (330.0, 30.0), (10.0, 110.0), (330.0, 110.0)]
+        (10.0, 190.0), (10.0, 110.0), (10.0, 30.0)]
 
     settings = listener.create_client(SetParameters, "/parcelworks/set_parameters")
     assert settings.wait_for_service(timeout_sec=10.0)
@@ -62,7 +62,7 @@ def main():
         change = settings.call_async(SetParameters.Request(parameters=[parameter]))
         until(change.done, "resident time change")
         assert change.result().results[0].successful == valid
-    check(True, (17, 31, 29))
+    check(True, (23, 31, 24))
     rice = snapshots["path/B2"].poses
     assert all(p.pose.position.x == 330.0 for p in rice[:7])
     assert rice[7].pose.position.x == 310.0

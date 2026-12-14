@@ -9,7 +9,7 @@ from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile
 from std_srvs.srv import SetBool, Trigger
 
-from .demo import LOBBIES, METRES, ROBOTS, SLOTS, clock, scenario
+from .demo import CLASSES, LOBBIES, METRES, ROBOTS, SLOTS, clock, scenario
 from .planner import at, score
 
 
@@ -38,6 +38,8 @@ class Fleet(Node):
         self.create_service(SetBool, "~/close_bridge", self.change)
         self.create_service(Trigger, "~/reset", self.reset)
         self.declare_parameter("meet_minutes", 0)
+        self.declare_parameter("lobby", "66")
+        self.declare_parameter("service", "B2")
         self.add_on_set_parameters_callback(self.validate)
         self.add_post_set_parameters_callback(self.replan)
         self.closed = False
@@ -46,16 +48,21 @@ class Fleet(Node):
 
     def validate(self, parameters):
         for p in parameters:
+            if p.name == "lobby" and p.value not in LOBBIES.values():
+                return SetParametersResult(successful=False, reason="Choose 66, 68 or 71")
+            if p.name == "service" and p.value not in CLASSES:
+                return SetParametersResult(successful=False, reason="Choose A1, B2 or C3")
             if p.name == "meet_minutes" and p.value not in SLOTS:
                 return SetParametersResult(successful=False, reason="Choose 0, 10 or 15 minutes")
         return SetParametersResult(successful=True)
 
     def replan(self, parameters):
-        if any(p.name == "meet_minutes" for p in parameters):
+        if any(p.name in ("meet_minutes", "lobby", "service") for p in parameters):
             self.restart(self.closed)
 
     def restart(self, closed):
-        floor, trips = scenario(closed, self.get_parameter("meet_minutes").value)
+        floor, trips = scenario(closed, self.get_parameter("meet_minutes").value,
+                                self.get_parameter("lobby").value, self.get_parameter("service").value)
         self.closed, self.trips, self.tick = closed, trips, 0
         self.finish, total = score(trips)
         grid = OccupancyGrid()

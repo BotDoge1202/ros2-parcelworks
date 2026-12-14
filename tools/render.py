@@ -6,14 +6,14 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src/parcelworks"))
 
-from parcelworks.demo import BRIDGE, LOBBIES, METRES, SLOTS, TICK_SECONDS, scenario
+from parcelworks.demo import BRIDGE, CLASSES, LOBBIES, METRES, SLOTS, TICK_SECONDS, scenario
 from parcelworks.planner import at, score
 
 COLORS = {"A1": "#6744b4", "B2": "#d84020", "C3": "#00716e"}
 
 
-def snapshot(closed, slot):
-    _, trips = scenario(closed, slot)
+def snapshot(closed, slot, lobby, service):
+    _, trips = scenario(closed, slot, lobby, service)
     result = []
     for t in trips:
         pickup = t.path.index(t.order.pickup)
@@ -25,7 +25,7 @@ def snapshot(closed, slot):
             hold=next(i for i, p in enumerate(t.path) if p != t.path[0]) - 1,
             metres=steps * METRES,
         ))
-    return dict(end=score(trips)[0], trips=result, closed=closed, slot=slot,
+    return dict(lobby=lobby, service=service, end=score(trips)[0], trips=result, closed=closed, slot=slot,
                 seconds=TICK_SECONDS)
 
 
@@ -35,7 +35,7 @@ def point(cell):
 
 def render(data, tick):
     out = ["""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 768 528" role="img"
- aria-label="Fictional Punggol estate. B2 takes groceries from the supermarket across the waterway to Block 218A." font-family="Arial, sans-serif">
+ aria-label="Geylang Bahru delivery map. Follow your order from Block 69 to the selected lift lobby." font-family="Arial, sans-serif">
 <defs>
   <pattern id="wave" width="48" height="34" patternUnits="userSpaceOnUse">
     <path d="M4 12q6 4 14 0m5 13q7 4 17 0" fill="none" stroke="#82ccdf" stroke-width="3" stroke-linecap="round"/>
@@ -87,16 +87,14 @@ def render(data, tick):
                  (486, 50), (577, 61), (690, 58), (738, 38), (729, 475),
                  (238, 482), (210, 497), (509, 481), (553, 487), (22, 203)]:
         out.append(f'<use href="#tree" x="{x}" y="{y}"/>')
-    for x, y in [(636, 207), (132, 332), (132, 488)]:
+    for x, y in [(636, 207)]:
         out.append(f'<use href="#store" x="{x}" y="{y}"/>')
     out.append('<g font-weight="bold" text-anchor="middle">')
     for x, y, title, color, bg in [
-        (73, 230, "Blk 218A", "white", "#ba351d"),
-        (680, 312, "Blk 218B", "#19463f", "#fffdf2"),
-        (674, 392, "Blk 220C", "#19463f", "#fffdf2"),
-        (693, 168, "Supermarket", "#19463f", "#fffdf2"),
-        (85, 373, "Grocer", "#19463f", "#fffdf2"),
-        (193, 488, "Parcel", "#19463f", "#fffdf2"),
+        (65, 225, "Blk 66", "#19463f", "#fffdf2"),
+        (65, 48, "Blk 68", "#19463f", "#fffdf2"),
+        (66, 488, "Blk 71", "#19463f", "#fffdf2"),
+        (653, 166, "69 Market", "#fff", "#126853"),
         (384, 40, "North bridge", "#17465d", "#c5eef6"),
         (384, 212, "Footbridge", "#17465d", "#c5eef6"),
         (384, 494, "South bridge", "#17465d", "#c5eef6")]:
@@ -131,12 +129,15 @@ def render(data, tick):
 
 
 def main():
-    scenarios = [snapshot(closed, slot) for closed in (False, True) for slot in SLOTS]
+    scenarios = [snapshot(closed, slot, lobby, service) for closed in (False, True)
+                 for slot in SLOTS for lobby in LOBBIES.values() for service in CLASSES]
     svg = render(scenarios[0], 10)
     docs = ROOT / "docs"
     docs.mkdir(exist_ok=True)
     template = (ROOT / "tools/viewer.html").read_text(encoding="utf8")
-    html = template.replace("{{MAP}}", svg).replace("{{DATA}}", json.dumps(scenarios))
+    base_map = svg.split('<g id="trackA1">')[0]
+    base_map += svg[svg.index('<g id="gate"'):svg.index('<g id="botA1"')] + "</svg>"
+    html = template.replace("{{MAP}}", base_map).replace("{{DATA}}", json.dumps(scenarios))
     for name, content in [("index.html", html), ("preview.svg", svg)]:
         output = docs / name
         if "--check" in sys.argv:

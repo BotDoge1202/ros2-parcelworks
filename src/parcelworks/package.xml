@@ -1,7 +1,7 @@
 <?xml version="1.0"?>
 <package format="3">
   <name>parcelworks</name>
-  <version>0.2.0</version>
+  <version>0.3.0</version>
   <description>Robot grocery deliveries to HDB lift lobbies in a fictional Singapore estate.</description>
   <maintainer email="164448033+BotDoge1202@users.noreply.github.com">Daryl Tan</maintainer>
   <license>Proprietary</license>

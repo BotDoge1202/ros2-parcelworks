@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg">
+<symbol id="logo" viewBox="0 0 50 50">
+<rect x="1" y="1" width="48" height="48" rx="16" fill="#08644d"/><path d="M11 20q0-6 6-6h16q6 0 6 6v13H11Z" fill="#ecffc4"/><rect x="14" y="19" rx="6" width="22" height="10" fill="#123931"/><path d="M21 23v2m8-2v2M16 34v3m18-3v3M25 11v3" stroke="#ecffc4" stroke-width="4" stroke-linecap="round"/></symbol>
+<symbol id="rice" viewBox="0 0 120 100"><g transform="rotate(-8 60 50)">
+<path fill="#f9f2db" stroke="#eed8b4" d="M34 10h52l-3 9q10 33 5 60l4 10H28l4-10q-5-25 5-60Z"/>
+<path fill="#ca4c36" d="M34 10h52v7H34zM32 79h56l4 10H28z"/>
+<path d="M31 37q24-13 57 0v31q-32-12-57 0" fill="#07634c"/>
+<circle cx="60" cy="46" r="21" fill="#f6c758"/><circle cx="60" cy="46" r="18" fill="#fffae6"/>
+<text x="60" y="54" text-anchor="middle" font-family="sans-serif" font-weight="bold" font-size="23" fill="#b6321d">米</text>
+<text x="60" y="76" font-size="7" font-family="sans-serif" font-weight="bold" fill="#184035" text-anchor="middle">JASMINE</text></g></symbol>
+<symbol id="kopi" viewBox="0 0 120 100"><ellipse cx="56" cy="78" rx="44" ry="13" fill="#adccc1"/><ellipse cx="56" cy="74" rx="43" ry="12" fill="#fff9e6"/>
+<ellipse cx="85" cy="50" rx="17" ry="14" stroke="#fff9e6" stroke-width="8" fill="none"/>
+<path d="M24 34h62q0 48-31 45T24 34" fill="#fcf6dd"/><ellipse cx="55" cy="34" rx="31" ry="12" fill="#fdf7e9"/><ellipse cx="55" cy="35" rx="27" ry="9" fill="#512d21"/>
+<path d="M26 49q31 13 58 0M31 65q23 11 48 0" fill="none" stroke="#228567" stroke-width="3"/><path d="M60 31 86 5" stroke="#a7b0aa" stroke-width="5" stroke-linecap="round"/></symbol>
+<symbol id="toast" viewBox="0 0 120 100"><use href="#kopi" x="42" y="-3" width="77" height="70"/>
+<path fill="#a95822" d="m10 60 44-21 39 19v18L50 94 10 78Z"/><path fill="#f4b350" d="m10 60 44-21 39 19-43 20Z"/>
+<path fill="#ffdf85" d="M18 59 54 44l31 14-35 15Z"/><path fill="none" stroke="#b36128" stroke-width="3" d="m39 52 30 14M25 64l35-16M10 69l40 17 43-18"/>
+<g fill="#f7f5dc"><ellipse cx="24" cy="42" rx="14" ry="17"/><ellipse cx="43" cy="35" rx="13" ry="16"/></g></symbol>
+<symbol id="milk" viewBox="0 0 120 100"><g transform="rotate(6 60 50)"><path d="M38 25 47 9h32l8 17v60l-15 6H38Z" fill="#fff"/><path fill="#63a0cf" d="M38 25 47 9h32l-7 16ZM38 68q22-12 34 0v24H38Z"/><path fill="#b9dbee" d="m72 25 7-16 8 17v60l-15 6Z"/><path d="M47 8h32" stroke="#254776" stroke-width="6"/>
+<text x="55" y="57" font-family="sans-serif" fill="#275577" font-size="12" font-weight="bold" text-anchor="middle">MILK</text></g></symbol>
+<symbol id="chicken" viewBox="0 0 120 100"><ellipse cx="60" cy="59" rx="55" ry="33" fill="#8bcfc0"/><ellipse cx="60" cy="54" rx="55" ry="33" fill="#fffef7"/><ellipse cx="53" cy="52" rx="36" ry="26" fill="#f4e6bb"/>
+<g stroke="#408858" stroke-width="4" fill="#ceea97"><circle cx="30" cy="60" r="10"/><circle cx="39" cy="70" r="10"/></g>
+<g transform="rotate(-25 72 50)" fill="#ffcd88" stroke="#ac502a" stroke-width="4"><rect x="44" y="25" width="16" height="38" rx="8"/><rect x="60" y="24" width="16" height="42" rx="8"/><rect x="76" y="26" width="16" height="39" rx="8"/></g><circle cx="95" cy="64" r="11" fill="#d94d2f"/></symbol>
+<symbol id="eggs" viewBox="0 0 120 100"><path fill="#aaa689" d="M10 52h100l-8 31H18Z"/><g fill="#dd985f"><ellipse cx="35" cy="38" rx="13" ry="18"/><ellipse cx="60" cy="38" rx="13" ry="18"/><ellipse cx="85" cy="38" rx="13" ry="18"/></g><g fill="#f7bc7a"><ellipse cx="23" cy="53" rx="13" ry="17"/><ellipse cx="48" cy="53" rx="13" ry="17"/><ellipse cx="73" cy="53" rx="13" ry="17"/><ellipse cx="98" cy="53" rx="13" ry="17"/></g><path d="M10 60h100l-8 25H18Z" fill="#e5d1a4"/><path fill="#a89876" d="M31 60h5v17h-5zm26 0h5v17h-5zm25 0h5v17h-5z"/></symbol>
+<symbol id="kaya" viewBox="0 0 120 100"><rect x="31" y="22" width="58" height="65" rx="11" fill="#98aa3d"/><rect x="31" y="38" width="58" height="35" fill="#ffebbf"/><rect x="30" y="15" width="60" height="14" rx="5" fill="#147053"/><text x="60" y="61" font-family="serif" font-size="20" font-weight="bold" text-anchor="middle" fill="#0b6044">Kaya</text></symbol>
+<symbol id="tofu" viewBox="0 0 120 100"><path fill="#bacfcf" d="M8 42h104l-6 29-53 18-42-18Z"/><path fill="#fffdf0" d="M8 42 66 21l46 21-57 25Z"/><path fill="#6486c6" d="m18 42 47-17 37 17-46 19Z"/><text x="61" y="47" font-family="sans-serif" font-weight="bold" font-size="13" text-anchor="middle" fill="white">TOFU</text></symbol>
+<symbol id="fish" viewBox="0 0 120 100"><path fill="#13786c" d="M11 51h98Q97 97 60 92T11 51"/><ellipse fill="#79c2b8" cx="60" cy="47" rx="49" ry="18"/><g fill="#fffbde" stroke="#e8e5c9" stroke-width="2"><circle cx="35" cy="45" r="15"/><circle cx="57" cy="37" r="17"/><circle cx="85" cy="43" r="16"/><circle cx="62" cy="55" r="15"/></g></symbol>
+</svg>

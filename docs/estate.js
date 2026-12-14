@@ -1,4 +1,4 @@
-// Punggol-inspired neighbourhood. The planner's x axis runs east and its y axis north.
+// Geylang Bahru-inspired neighbourhood. The planner's x axis runs east and its y axis north.
 import * as T from './vendor/three.module.min.js';
 import { RoundedBoxGeometry } from './vendor/RoundedBoxGeometry.js';
 import { sample, world } from './motion.mjs';
@@ -95,7 +95,7 @@ function district(scene) {
   const shades=['#eaa276','#8ec7c7','#eac45c','#b6ce86'];
   const walls=shades.map(a=>facade(a,rand));
   const blue='#194360';
-  function block(x,z,angle,id,style=0,floors=15,near=true){
+  function block(x,z,angle,id,style=0,floors=12,near=true){
     local(x,z,angle,()=>{
       const high=3*floors, wall=walls[style];
       const tone=new T.Color(shades[style]).getHex();
@@ -163,6 +163,8 @@ function district(scene) {
     for(let i=-87;i<88;i+=2)box(x,-.003,i,5.17,.005,.023,0xaca99d);
   }
   for(const x of [-50,50])for(const z of [-20,20])box(x,-.035,z,20,.06,4.4,0xd9d5c6);
+  box(140,-.033,0,4.8,.06,84,0xd9d5c6);
+  for(const z of [-40,-20,20,40])box(150,-.032,z,20,.06,4.8,0xd9d5c6);
   for(const z of [-80,0,80]){
     box(0,-.19,z,341,.38,6.7,0xe2daca);
     for(const side of [-1,1]){
@@ -187,16 +189,16 @@ function district(scene) {
   }
   for(const s of [-1,1]){
     for(const k of [-1,1]){
-      block(s*92,k*39,k<0?0:PI,(s>0?'219':'217')+(k<0?'A':'B'),(s>0?0:2)+(k>0?1:0),s*k>0?16:13);
+      block(s*92,k*39,k<0?0:PI,(s>0?'219':'217')+(k<0?'A':'B'),(s>0?0:2)+(k>0?1:0),s*k>0?12:10);
       for(let i=0;i<3;i++)block(s*(66+i*62),k*(126+rand()*20),k<0?0:PI,''+(240+i),i,12+Math.floor(rand()*10),false);
     }
     for(let j=-2;j<=2;j++)block(s*240,j*62,-s*PI/2,String(250+j),j+2===4?1:j+2,14+j*2,false);
   }
-  block(-177,0,PI/2,'218A',1,16);
-  block(177,0,-PI/2,'218B',0,15);
-  block(177,80,-PI/2,'220C',2,17);
-  block(-177,80,PI/2,'220A',2,14);
-  for(const s of [-1,1])block(177*s,-80,-s*PI/2,s>0?'216B':'216A',3,18);
+  block(-177,0,PI/2,'66',1,12);
+  block(177,0,-PI/2,'70',0,15);
+  block(177,80,-PI/2,'72',2,17);
+  block(-177,80,PI/2,'71',2,11);
+  for(const s of [-1,1])block(177*s,-80,-s*PI/2,s>0?'67':'68',3,12);
 
   function shop(x,z,rot,title,col){
     local(x,z,rot,()=>{
@@ -214,9 +216,9 @@ function district(scene) {
       box(0,-.07,5.8,20,.14,4.3,0xcdc6b9);
     });
   }
-  shop(120,-10,0,'WATERWAY   MARKET',0xe54b37);
-  shop(-120,10,PI,'FRESH   GROCER',teal);
-  shop(-120,90,PI,'PARCEL   POINT',0x7257a6);
+  shop(120,-10,0,'69  GEYLANG BAHRU MARKET',0xe54b37);
+  shop(-120,10,PI,'KOPITIAM',teal);
+  shop(-120,90,PI,'PROVISION SHOP',0x7257a6);
   function tree(x,z,scale,palm=false){
     const h=(palm?6.3:4.8)*scale;
     pole(x,h/2,z,.19*scale,h,0x7c6448);
@@ -255,7 +257,7 @@ function district(scene) {
       shelter(s*92,k*6,-k*PI/2,4);
       box(s*92,-.065,k*4.5,4,.13,3.2,0xe1dace);
       // Playground with climbing hoops and a slide below the blocks.
-      local(s*135,k*34,0,()=>{
+      local(s*124,k*37,0,()=>{
         pole(0,-.02,0,10,.1,0xde9b78);
         pole(1,0,0,7,.1,0x54aba3);
         for(const a of [-1,1])for(const b of [-1,1])
@@ -275,15 +277,15 @@ function district(scene) {
         }
       });
       for(let j=0;j<6;j++){
-        tree(s*(112+j*6),k*(18+rand()*5),.75+rand()*.34);
+        tree(s*(104+j*6),k*(18+rand()*5),.75+rand()*.34);
         tree(s*(66+j*8),k*(89+rand()*2),.7+rand()*.45);
       }
       shelter(s>0?70:-140,k*68,0,14);
-      for(const x of [34,68,78,101,136,149]){
+      for(const x of [34,68,78,101,134,149]){
         for(const z of [8,54])tree(s*x,k*z,.86+rand()*.46,x===34||x===78||x===149);
       }
       for(let i=0;i<25;i++)tree(s*(35+rand()*147),k*(90+rand()*20),.8+rand()*.8);
-      for(const x of [44,72,108,145]){
+      for(const x of [44,72,108,147]){
         const z=k*4.1;
         pole(s*x,2.3,z,.079,4.6,0x39565d);
         pole(s*x,4.61,z,.46,.18,0x264e58);
@@ -307,22 +309,16 @@ function district(scene) {
     }
   }
   for(const side of [-1,1]){
-    const p=side*151, q=side*4.35;
+    const p=side*152, q=side*4.35;
     pole(p,1.37,q,.069,2.74,dark);
     for(const rot of [PI/2,-PI/2]){
-      sign(panel('PUNGGOL   WALK','#126853','white',5.3),p+Math.sin(rot)*.08,2.45,q,3.8,.72,rot);
-      sign(panel(side===1?'218B   /   220C':'218A   /   220A',blue,'white',5.6),p+Math.sin(rot)*.08,1.75,q,3.25,.58,rot);
+      sign(panel('GEYLANG  BAHRU','#126853','white',5.3),p+Math.sin(rot)*.08,2.45,q,3.8,.72,rot);
+      sign(panel(side===1?'70   /   72':'66   /   71',blue,'white',5.6),p+Math.sin(rot)*.08,1.75,q,3.25,.58,rot);
     }
   }
-  // Elevated light rail north of the estate.
+  // Road viaduct at the edge of the schematic neighbourhood.
   box(0,8,-109,465,1.3,5.4,0xaaaead);
   for(let x=-210;x<=210;x+=26)box(x,4,-109,2.1,8,3.6,0xc2c2bf);
-  for(let i=0;i<3;i++){
-    box(7+i*12,10.4,-109,11.8,3.3,3.2,ivory);
-    box(7+i*12,10.54,-109,11.9,1.31,3.24,dark);
-    box(7+i*12,9.63,-109,11.9,.45,3.26,teal);
-    for(let j=0;j<6;j++)box(2+j*2+i*12,10.6,-109,.23,1.31,3.27,ivory);
-  }
   for(const [geom,items] of batches){
     const mesh = new T.InstancedMesh(geom,base,items.length);
     items.forEach(([matrix,col],i)=>{mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,new T.Color(col))});

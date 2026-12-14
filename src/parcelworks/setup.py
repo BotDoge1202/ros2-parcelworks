@@ -2,12 +2,12 @@ from setuptools import setup
 
 setup(
     name="parcelworks",
-    version="0.2.0",
+    version="0.3.0",
     packages=["parcelworks"],
     data_files=[
         ("share/ament_index/resource_index/packages", ["resource/parcelworks"]),
         ("share/parcelworks", ["package.xml"]),
-        ("share/parcelworks/launch", ["launch/punggol.launch.py"]),
+        ("share/parcelworks/launch", ["launch/geylang_bahru.launch.py"]),
     ],
     install_requires=["setuptools"],
     tests_require=["pytest"],

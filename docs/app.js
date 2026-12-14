@@ -1,0 +1,271 @@
+import {products,basket,planFor,stage,money,clock} from './orders.mjs';
+import {sample} from './motion.mjs';
+
+const $=id=>document.getElementById(id);
+const runs=JSON.parse($('plans').textContent);
+const storageKey='parcelworks-kallang-v1';
+const initial={cart:{},lobby:'66',closed:false,slot:0,orders:[],active:null};
+let state=initial;
+try {
+  const saved=JSON.parse(localStorage.getItem(storageKey));
+  if(saved && Array.isArray(saved.orders) && ['66','68','71'].includes(saved.lobby)){
+    basket(saved.cart);
+    if(saved.active)planFor(runs,saved.active);
+    state=saved;
+  }
+} catch { /* A session can run without browser storage. */ }
+function persist(){try{localStorage.setItem(storageKey,JSON.stringify(state))}catch{/* Session only */}}
+const art=id=>'<svg aria-hidden="true"><use href="art.svg#'+id+'"/></svg>';
+const line=(a,b)=>'<div class="line"><span>'+a+'</span><span>'+b+'</span></div>';
+const weight=g=>Number((g/1000).toFixed(2))+' kg';
+const block=n=>'Blk '+n+' · Geylang Bahru';
+const descriptions={A1:'Compact carrier · up to 6 kg',B2:'Heavy load carrier · up to 15 kg',C3:'Refrigerated carrier · up to 10 kg'};
+let page='store',category='All',toastTimer,cartVisible=false;
+function toast(s){
+  clearTimeout(toastTimer);$('toast').textContent=s;$('toast').hidden=false;
+  toastTimer=setTimeout(()=>$('toast').hidden=true,3200);
+}
+function show(id){
+  page=id;
+  for(const key of ['store','checkout','tracking','complete'])$(key).hidden=key!==id;
+  $('toast').hidden=true;
+  window.scrollTo(0,0);
+  if(id==='store')catalog();
+  else $('mobileBasket').hidden=true;
+}
+function controls(p,n){
+  const plus='<button class="add" data-add="'+p.id+'" aria-label="Add '+p.name+'">+</button>';
+  return n?'<span class="step"><button data-remove="'+p.id+'" aria-label="Remove '+p.name+'">−</button>'+n+plus+'</span>':plus;
+}
+function totals(b){
+  return '<div class="totals">'+line('Subtotal',money(b.subtotal))+line('Robot delivery',money(b.fee))+line('Total',money(b.total))+'</div>';
+}
+function bill(order){
+  const b=basket(order.cart);
+  return b.rows.map(p=>line(p.n+' × '+p.name,money(p.n*p.cents))).join('')+totals(b);
+}
+function mobile(){
+  const b=basket(state.cart);
+  $('mobileBasket').hidden=page!=='store'||!b.count||cartVisible;
+  $('mobileBasket').textContent='View basket  ('+b.count+')   ·   '+money(b.total);
+}
+new IntersectionObserver(entries=>{cartVisible=entries[0].isIntersecting;mobile()},{threshold:0.18}).observe($('cart'));
+$('mobileBasket').onclick=()=>$('cart').scrollIntoView({block:'start'});
+function catalog(){
+  const b=basket(state.cart);
+  $('address').value=state.lobby;
+  $('categories').innerHTML=['All','Hawker','Pantry','Chilled'].map(c=>'<button data-cat="'+c+'" aria-pressed="'+(c===category)+'">'+c+'</button>').join('');
+  const list=products.filter(p=>category==='All'||category===p.kind);
+  $('count').textContent=list.length+' items';
+  $('items').innerHTML=list.map(p=>'<article class="item"><div class="art">'+art(p.id)+'</div><h3>'+p.name+'</h3><div class="unit">'+p.unit+'</div><div class="line"><strong>'+money(p.cents)+'</strong>'+controls(p,state.cart[p.id])+'</div></article>').join('');
+  $('contents').innerHTML=b.count?b.rows.map(p=>'<div class="line cartline"><div class="row">'+art(p.id)+'<div><b>'+p.name+'</b><div class="meta">'+money(p.n*p.cents)+'</div></div></div>'+controls(p,p.n)+'</div>').join('')+'<div class="meta">'+weight(b.grams)+' · Robot '+b.service+'</div>':
+    '<div class="empty">'+art('logo')+'<h3>What’s for dinner?</h3><p>Add a market favourite to get your delivery started.</p></div>';
+  $('totals').innerHTML=b.count?totals(b):'';
+  $('review').disabled=!b.count;
+  $('clear').hidden=!b.count;
+  mobile();persist();
+}
+$('store').onclick=e=>{
+  const button=e.target.closest('button');
+  if(!button)return;
+  const {cat,add,remove}=button.dataset;
+  const id=add||remove;
+  if(cat)category=cat;
+  else if(id){
+    const n=(state.cart[id]||0)+(add?1:-1);
+    if(n>15)return toast('Limit of 15 per item.');
+    const next={...state.cart,[id]:n};
+    if(!n)delete next[id];
+    const {issue}=basket(next);
+    if(issue)return toast(issue);
+    state.cart=next;
+  }else return;
+  const selector=cat?'#categories [data-cat="'+cat+'"]':(button.closest('#cart')?'#contents ':'#items ')+'[data-'+(add?'add':'remove')+'="'+id+'"]';
+  catalog();
+  document.querySelector(selector)?.focus({preventScroll:true});
+};
+$('clear').onclick=()=>{state.cart={};catalog()};
+$('address').onchange=()=>{state.lobby=$('address').value;persist()};
+$('back').onclick=()=>show('store');
+$('review').onclick=()=>{
+  if(!basket(state.cart).count)return;
+  $('receipt').innerHTML='<strong>'+block(state.lobby)+'</strong><p>Ground floor lift lobby · From Blk 69 Market</p>'+bill(state);
+  $('slot').value=state.slot;$('works').checked=state.closed;
+  show('checkout');quote();
+};
+function quote(){
+  state.slot=Number($('slot').value);state.closed=$('works').checked;persist();
+  const {bag,trip,end}=planFor(runs,state);
+  const base=planFor(runs,{...state,closed:false});
+  const delay=(end-base.end)/2;
+  $('quote').innerHTML='<strong>Arrives at '+clock(end)+' · '+trip.metres+' m</strong>'+trip.name+' · '+weight(bag.grams)+' · '+descriptions[trip.name]+
+    (state.closed?'<div>Bridge works · '+(delay>0?'Adds '+delay+' min':'No delay to your handover')+'</div>':'');
+}
+$('slot').onchange=$('works').onchange=quote;
+$('place').onclick=()=>{
+  if(state.active || page!=='checkout')return;
+  state.active={cart:state.cart,lobby:state.lobby,slot:state.slot,closed:state.closed,id:Date.now(),tick:0};
+  state.cart={};persist();track();
+};
+
+let delivery,focus,mode,engine,loading,paused,frame,previous,checkpoint;
+const labels=['Order received','Heading to the market','On the way','Almost there','Ready to collect'];
+const prompts=['Your robot is waiting for its dispatch time.','Your order is being packed at Block 69.','Your order has left the market.','Head down to your lift lobby.','Meet your robot at the lift lobby and confirm collection.'];
+const coord=([x,y])=>[48+42*x,480-42*y];
+const svg=document.querySelector('.stage>svg');
+function makeMap(){
+  svg.querySelector('#deliveryLayer')?.remove();
+  const {trip,run}=delivery;
+  const points=trip.path.map(coord);
+  const end=points.at(-1).join(' ');
+  const start=points[trip.pickup].join(' ');
+  const poly=points.map(p=>p.join(',')).join(' ');
+  $('gate').setAttribute('opacity',Number(run.closed));
+  svg.insertAdjacentHTML('beforeend','<g id="deliveryLayer"><polyline points="'+poly+'" stroke="white" stroke-width="17" fill="none" stroke-linejoin="round"/><polyline points="'+poly+'" stroke="#0d7657" stroke-width="10" fill="none" stroke-linejoin="round"/><polyline id="covered" stroke="#89ab9c" stroke-width="10" fill="none" stroke-linejoin="round"/>'+
+    '<g transform="translate('+start+')"><circle r="14" fill="white" stroke="#095240" stroke-width="5"/><path d="M-6 -6h12V6H-6Z" fill="#095240"/></g>'+
+    '<g transform="translate('+end+')"><circle r="17" fill="white"/><circle r="12" fill="#de5426"/><path d="M-6 0l6-6 6 6v6H-6Z" fill="white"/></g>'+
+    '<g id="pin"><circle r="34" fill="#106b5030"/><circle r="24" fill="#123d35" stroke="white" stroke-width="4"/><text text-anchor="middle" y="7" fill="white" font-size="20" font-weight="bold">'+trip.name+'</text></g></g>');
+}
+function updateMap(t){
+  const {trip}=delivery;
+  const p=sample(trip,t);
+  const x=384+p.x*2.1,y=270+p.z*2.1;
+  $('pin').setAttribute('transform','translate('+x+' '+y+')');
+  $('covered').setAttribute('points',trip.path.slice(0,Math.floor(t)+1).map(coord).concat([[x,y]]).map(p=>p.join(',')).join(' '));
+}
+function present(){
+  const order=state.active;
+  if(!order)return;
+  const {trip,run,end}=delivery;
+  const t=order.tick;
+  if(mode==='map')updateMap(t);
+  else{
+    engine.draw(t,run);
+    const watched=run.trips.find(r=>r.name===focus);
+    const status=focus+' · Blk '+watched.lobby+' · '+labels[stage(watched,t)];
+    if($('hud').textContent!==status)$('hud').textContent=status;
+  }
+  const n=stage(trip,t);
+  if($('phase').textContent!==labels[n]){
+    $('phase').textContent=labels[n];$('next').textContent=prompts[n];
+  }
+  $('progress').firstElementChild.style.width=(t/end*100)+'%';
+  $('time').textContent=clock(Math.floor(t));
+  $('eta').textContent=clock(end);
+  $('etaLabel').textContent=n===4?'ARRIVED':('ETA · '+Math.ceil((end-t)/2)+' MIN LEFT');
+  $('collect').hidden=n!==4;
+  $('cancel').hidden=n>=2;
+  $('pause').disabled=$('skip').disabled=n===4;
+  $('pause').textContent=n===4?'Arrived':paused?'Resume':'Pause';
+  if(Math.floor(t)!==checkpoint){checkpoint=Math.floor(t);persist()}
+}
+function animate(now){
+  if(!state.active || paused)return;
+  const t=state.active.tick+Math.max(0,Math.min(250,now-previous))*Number($('speed').value)/1400;
+  previous=now;
+  state.active.tick=Math.min(t,delivery.end);
+  present();
+  if(t<delivery.end)frame=requestAnimationFrame(animate);
+}
+function resume(){
+  cancelAnimationFrame(frame);
+  paused=false;previous=performance.now();present();
+  if(state.active.tick<delivery.end)frame=requestAnimationFrame(animate);
+}
+$('pause').onclick=()=>{
+  if(paused)resume();
+  else{paused=true;cancelAnimationFrame(frame);present();persist()}
+};
+$('skip').onclick=()=>{
+  cancelAnimationFrame(frame);state.active.tick=delivery.end;present();persist();
+};
+document.addEventListener('visibilitychange',()=>{if(state.active){previous=performance.now();persist()}});
+function track(){
+  const order=state.active;
+  delivery=planFor(runs,order);focus=delivery.trip.name;checkpoint=-1;
+  $('number').textContent='#'+String(order.id).slice(-6);
+  $('bill').innerHTML=bill(order);
+  $('to').textContent=block(order.lobby)+' · Lift lobby';
+  $('assignment').innerHTML='<strong>Robot '+focus+' · '+weight(delivery.bag.grams)+'</strong>'+descriptions[focus]+'<br>'+delivery.trip.metres+' m from market'+(order.closed?' · Central bridge closed':'');
+  $('robots').innerHTML=delivery.run.trips.map(trip=>'<button data-robot="'+trip.name+'">'+trip.name+(trip.name===focus?' · My order':' · Blk '+trip.lobby)+'</button>').join('');
+  $('fallback').hidden=true;
+  show('tracking');makeMap();camera('map');resume();
+}
+
+let desired='map';
+async function camera(next){
+  desired=next;
+  if(next!=='map'&&!engine){
+    if(loading)return;
+    loading=true;$('followBtn').textContent='Loading…';
+    try{
+      const {mountEstate}=await import('./estate.js');
+      if(!state.active || desired==='map')return;
+      engine=mountEstate($('estate'),delivery.run,unavailable);
+    }catch{unavailable();return}
+    finally{loading=false;$('followBtn').textContent='Follow in 3D'}
+  }
+  mode=next;
+  const flat=mode==='map';
+  svg.style.display=flat?'block':'none';
+  $('estate').hidden=$('hud').hidden=$('robots').hidden=$('aboveBtn').hidden=flat;
+  $('mapBtn').setAttribute('aria-pressed',flat);
+  $('followBtn').setAttribute('aria-pressed',mode==='street');
+  $('aboveBtn').setAttribute('aria-pressed',mode==='above');
+  for(const b of $('robots').children)b.setAttribute('aria-pressed',b.dataset.robot===focus);
+  engine?.show(!flat);
+  if(!flat)engine.focus(focus,mode);
+  present();
+}
+function unavailable(){
+  engine=null;$('fallback').hidden=false;
+  $('fallback').textContent='3D needs WebGL 2. You can keep following your robot on this map.';
+  camera('map');
+}
+$('robots').onclick=e=>{if(e.target.dataset.robot){focus=e.target.dataset.robot;camera(mode)}};
+$('mapBtn').onclick=()=>{focus=delivery.trip.name;camera('map')};
+$('followBtn').onclick=()=>camera('street');
+$('aboveBtn').onclick=()=>camera('above');
+function expand(on){
+  $('mapPanel').classList.toggle('expanded',on);
+  $('expand').textContent=on?'✕':'⛶';
+  $('expand').setAttribute('aria-label',on?'Close expanded view':'Expand view');
+  for(const elem of document.querySelectorAll('header,.trip,.foot'))elem.inert=on;
+}
+$('expand').onclick=()=>expand(!$('mapPanel').classList.contains('expanded'));
+document.addEventListener('keydown',e=>{if(e.key==='Escape')expand(false)});
+let resumeOnClose=false;
+$('cancel').onclick=()=>{
+  resumeOnClose=!paused;paused=true;cancelAnimationFrame(frame);$('confirm').showModal();
+};
+$('confirm').onclose=()=>{if(resumeOnClose&&state.active)resume()};
+$('keep').onclick=()=>$('confirm').close();
+$('yes').onclick=()=>{
+  resumeOnClose=false;$('confirm').close();
+  state.cart=state.active.cart;state.active=null;persist();engine?.show(false);show('store');
+};
+$('collect').onclick=()=>{
+  if(!state.active || state.active.tick<delivery.end)return;
+  cancelAnimationFrame(frame);engine?.show(false);
+  const order=state.active;
+  state.orders=[order,...state.orders].slice(0,10);state.active=null;persist();
+  $('complete').innerHTML=art('logo')+'<h1>Order collected!</h1><p>'+block(order.lobby)+' · '+clock(delivery.end)+'<br>Robot '+delivery.trip.name+' carried '+weight(delivery.bag.grams)+' for '+delivery.trip.metres+' m.</p>'+bill(order)+'<button id="again" class="primary">Order again</button><button id="new" class="plain">Back to market</button>';
+  $('again').onclick=()=>{state.cart=order.cart;category='All';show('store')};
+  $('new').onclick=()=>{category='All';show('store')};
+  show('complete');
+};
+$('historyBtn').onclick=()=>{
+  $('past').innerHTML=(state.active?'<p>Current order · Blk '+state.active.lobby+' · '+labels[stage(delivery.trip,state.active.tick)]+'</p>':'')+
+    (state.orders.length?state.orders.map((o,i)=>'<div class="historic"><b>Collected · Blk '+o.lobby+' · #'+String(o.id).slice(-6)+'</b>'+bill(o)+(!state.active?'<button data-reorder="'+i+'">Reorder</button>':'')+'</div>').join(''):'<p>No past deliveries on this device yet.</p>');
+  $('history').showModal();
+};
+$('closeHistory').onclick=()=>$('history').close();
+$('past').onclick=e=>{
+  if(e.target.dataset.reorder===undefined||state.active)return;
+  const o=state.orders[Number(e.target.dataset.reorder)];
+  if(basket(state.cart).count&&!window.confirm('Replace the current basket with this order?'))return;
+  state.cart={...o.cart};state.lobby=o.lobby;category='All';
+  $('history').close();show('store');
+};
+if(state.active)track();
+else show('store');

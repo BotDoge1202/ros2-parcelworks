@@ -1,7 +1,7 @@
 import unittest
 from itertools import combinations
 
-from parcelworks.demo import BRIDGE, SLOTS, clock, scenario
+from parcelworks.demo import BRIDGE, CLASSES, LOBBIES, SLOTS, clock, scenario
 from parcelworks.planner import Floor, Order, Robot, at, dispatch, distance, plan, score
 
 
@@ -28,13 +28,18 @@ class DispatchTest(unittest.TestCase):
         self.assertIsNone(plan(Floor(3, 1, frozenset()), (0, 0), job, [], 6))
 
     def test_estate_routes(self):
-        for closed, expected in [(False, (22, 54)), (True, (28, 68))]:
+        for closed, expected in [(False, (23, 61)), (True, (24, 69))]:
             self.assertEqual(score(scenario(closed)[1]), expected)
             for slot in SLOTS:
-                self.check_routes(closed, slot)
+                for lobby in LOBBIES.values():
+                    for service in CLASSES:
+                        self.check_routes(closed, slot, lobby, service)
 
-    def check_routes(self, closed, slot):
-        floor, trips = scenario(closed, slot)
+    def check_routes(self, closed, slot, lobby, service):
+        floor, trips = scenario(closed, slot, lobby, service)
+        trip = next(t for t in trips if t.robot.name == service)
+        self.assertEqual(LOBBIES[trip.order.drop], lobby)
+        self.assertGreaterEqual(trip.duration, slot * 2)
         self.assertEqual(len(set(t.order.name for t in trips)), 3)
         self.assertEqual(floor.free(BRIDGE), not closed)
         for t in trips:
