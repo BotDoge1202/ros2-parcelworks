@@ -7,9 +7,11 @@
 <path fill="#306d60" d="M25 200q14-46 66-42T200 134t99 19q4-70 90-64t75 111z"/>
 <g fill="#aacd6f"><circle cx="118" cy="134" r="33"/><circle cx="144" cy="108" r="27"/><circle cx="438" cy="91" r="31"/></g>
 <path d="M132 112h296v84H132z" fill="#fff3cd"/><path d="M146 128h263v68H146z" fill="#144a45"/>
-<path d="M120 115 147 81h257l39 34v9H120z" fill="#e65531"/><path d="M161 81l-20 36m60-36-17 36m56-36-9 36m50-36v36m42-36 9 36m30-36 16 36m20-36 20 36" stroke="#ffedbc" stroke-width="20"/>
-<rect x="207" y="59" width="141" height="35" rx="5" fill="#13483e" stroke="#fff7d4" stroke-width="3"/>
-<text x="278" y="82" font-family="Arial,sans-serif" font-weight="bold" font-size="17" fill="#fffbda" text-anchor="middle">69  •  MARKET</text>
+<path d="M120 83h323v38H120z" fill="#b23828"/>
+<path d="M121 84h321m-320 5h320m-320 5h320" stroke="#762e26" stroke-width="3"/>
+<path d="M127 81v42m22-42v42m28-42v42m228-42v42m26-42v42" stroke="#f38c2c" stroke-width="12"/>
+<path d="M138 81v42m24-42v42m29-42v42m225-42v42" stroke="#f2c550" stroke-width="7"/>
+<text x="296" y="113" font-family="Arial,sans-serif" font-weight="bold" font-size="15" fill="#fffbda" text-anchor="middle">69 • GEYLANG BAHRU</text>
 <path stroke="#efe0b5" stroke-width="6" d="M178 128v69m59-69v69m88-69v69m53-69v69"/>
 <path fill="#ffd377" d="M0 200q210-37 460-5v5"/>
 <g transform="translate(90 80) rotate(-6 73 68)">

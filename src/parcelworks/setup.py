@@ -2,7 +2,7 @@ from setuptools import setup
 
 setup(
     name="parcelworks",
-    version="0.3.0",
+    version="0.4.0",
     packages=["parcelworks"],
     data_files=[
         ("share/ament_index/resource_index/packages", ["resource/parcelworks"]),
@@ -14,7 +14,7 @@ setup(
     zip_safe=False,
     maintainer="Daryl Tan",
     maintainer_email="164448033+BotDoge1202@users.noreply.github.com",
-    description="Robot grocery deliveries to HDB lift lobbies in a fictional Singapore estate.",
+    description="Simulated grocery deliveries around Geylang Bahru Market in Singapore.",
     license="Proprietary",
     entry_points={"console_scripts": [
         "fleet = parcelworks.node:main",

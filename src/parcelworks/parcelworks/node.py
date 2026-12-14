@@ -35,7 +35,7 @@ class Fleet(Node):
         self.paths = {r.name: self.create_publisher(Path, f"~/path/{r.name}", retained)
                       for r in ROBOTS}
         self.poses = self.create_publisher(PoseArray, "~/robots", 10)
-        self.create_service(SetBool, "~/close_bridge", self.change)
+        self.create_service(SetBool, "~/close_walkway", self.change)
         self.create_service(Trigger, "~/reset", self.reset)
         self.declare_parameter("meet_minutes", 0)
         self.declare_parameter("lobby", "66")
@@ -44,7 +44,7 @@ class Fleet(Node):
         self.add_post_set_parameters_callback(self.replan)
         self.closed = False
         self.restart(False)
-        self.create_timer(0.25, self.advance)
+        self.create_timer(0.12, self.advance)
 
     def validate(self, parameters):
         for p in parameters:
@@ -83,7 +83,7 @@ class Fleet(Node):
             self.get_logger().info(f"{trip.robot.name} -> Blk {LOBBIES[trip.order.drop]} "
                                    f"at {clock(trip.duration)} for {trip.order.name}")
         self.advance()
-        return f"bridge_closed={closed} makespan={self.finish} total={total}"
+        return f"walkway_closed={closed} makespan={self.finish} total={total}"
 
     def change(self, request, response):
         response.message = self.restart(request.data)

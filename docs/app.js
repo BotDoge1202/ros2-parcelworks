@@ -1,9 +1,9 @@
-import {products,basket,planFor,stage,money,clock} from './orders.mjs';
-import {sample} from './motion.mjs';
+import {products,basket,planFor,stage,money,clock} from './orders.mjs?v=4';
+import {sample,world,project} from './motion.mjs?v=4';
 
 const $=id=>document.getElementById(id);
 const runs=JSON.parse($('plans').textContent);
-const storageKey='parcelworks-kallang-v1';
+const storageKey='parcelworks-kallang-v2';
 const initial={cart:{},lobby:'66',closed:false,slot:0,orders:[],active:null};
 let state=initial;
 try {
@@ -18,7 +18,8 @@ function persist(){try{localStorage.setItem(storageKey,JSON.stringify(state))}ca
 const art=id=>'<svg aria-hidden="true"><use href="art.svg#'+id+'"/></svg>';
 const line=(a,b)=>'<div class="line"><span>'+a+'</span><span>'+b+'</span></div>';
 const weight=g=>Number((g/1000).toFixed(2))+' kg';
-const block=n=>'Blk '+n+' · Geylang Bahru';
+const block=n=>'Blk '+n+(n==='68'?' · Geylang Bahru':' · Kallang Bahru');
+const handover=n=>n==='71'?'Shopfront':n==='66'?'Market-facing shops':'Market walkway';
 const descriptions={A1:'Compact carrier · up to 6 kg',B2:'Heavy load carrier · up to 15 kg',C3:'Refrigerated carrier · up to 10 kg'};
 let page='store',category='All',toastTimer,cartVisible=false;
 function toast(s){
@@ -89,7 +90,7 @@ $('address').onchange=()=>{state.lobby=$('address').value;persist()};
 $('back').onclick=()=>show('store');
 $('review').onclick=()=>{
   if(!basket(state.cart).count)return;
-  $('receipt').innerHTML='<strong>'+block(state.lobby)+'</strong><p>Ground floor lift lobby · From Blk 69 Market</p>'+bill(state);
+  $('receipt').innerHTML='<strong>'+block(state.lobby)+'</strong><p>'+handover(state.lobby)+' · From Blk 69 Market</p>'+bill(state);
   $('slot').value=state.slot;$('works').checked=state.closed;
   show('checkout');quote();
 };
@@ -97,9 +98,10 @@ function quote(){
   state.slot=Number($('slot').value);state.closed=$('works').checked;persist();
   const {bag,trip,end}=planFor(runs,state);
   const base=planFor(runs,{...state,closed:false});
-  const delay=(end-base.end)/2;
+  const delay=(end-base.end)*10;
+  const extra=[Math.floor(delay/60)?Math.floor(delay/60)+' min':'',delay%60?(delay%60)+' sec':''].filter(Boolean).join(' ');
   $('quote').innerHTML='<strong>Arrives at '+clock(end)+' · '+trip.metres+' m</strong>'+trip.name+' · '+weight(bag.grams)+' · '+descriptions[trip.name]+
-    (state.closed?'<div>Bridge works · '+(delay>0?'Adds '+delay+' min':'No delay to your handover')+'</div>':'');
+    (state.closed?'<div>Walkway works · '+(delay>0?'Adds '+extra:'No delay to your handover')+'</div>':'');
 }
 $('slot').onchange=$('works').onchange=quote;
 $('place').onclick=()=>{
@@ -110,10 +112,38 @@ $('place').onclick=()=>{
 
 let delivery,focus,mode,engine,loading,paused,frame,previous,checkpoint;
 const labels=['Order received','Heading to the market','On the way','Almost there','Ready to collect'];
-const prompts=['Your robot is waiting for its dispatch time.','Your order is being packed at Block 69.','Your order has left the market.','Head down to your lift lobby.','Meet your robot at the lift lobby and confirm collection.'];
-const coord=([x,y])=>[48+42*x,480-42*y];
+const prompts=['Your robot is waiting for its dispatch time.','Your order is being packed at Block 69.','Your order has left the market.','Head to your collection point.','Meet your robot at the marked stop and confirm collection.'];
+const coord=cell=>project(...world(cell));
 const svg=document.querySelector('.stage>svg');
+let zoom=1,offset,drag;
+function positionMap(){
+  const [x,y]=offset||[384,264];
+  svg.setAttribute('viewBox',[x-384/zoom,y-264/zoom,768/zoom,528/zoom].join(' '));
+  svg.style.touchAction=zoom>1?'none':'pan-y';
+  svg.style.cursor=zoom>1?'grab':'default';
+  $('far').disabled=zoom<=1;
+  $('near').disabled=zoom>=2.5;
+}
+$('near').onclick=()=>{zoom+=.5;positionMap()};
+$('far').onclick=()=>{zoom-=.5;if(offset)offset=offset.map((n,i)=>{const d=i?264:384;return Math.max(d/zoom,Math.min(n,2*d-d/zoom))});positionMap()};
+$('recenter').onclick=()=>{offset=null;zoom=1;positionMap()};
+svg.onpointerdown=e=>{
+  if(zoom<=1)return;
+  svg.setPointerCapture(e.pointerId);
+  drag=[e.clientX,e.clientY,...(offset||[384,264])];
+};
+svg.onpointermove=e=>{
+  if(!drag)return;
+  const scale=svg.getScreenCTM().a;
+  offset=[0,1].map(i=>{
+    const d=i?264:384,delta=(i?e.clientY:e.clientX)-drag[i];
+    return Math.min(2*d-d/zoom,Math.max(d/zoom,drag[i+2]-delta/scale));
+  });
+  positionMap();
+};
+svg.onlostpointercapture=()=>{drag=null};
 function makeMap(){
+  $('recenter').onclick();
   svg.querySelector('#deliveryLayer')?.remove();
   const {trip,run}=delivery;
   const points=trip.path.map(coord);
@@ -121,15 +151,15 @@ function makeMap(){
   const start=points[trip.pickup].join(' ');
   const poly=points.map(p=>p.join(',')).join(' ');
   $('gate').setAttribute('opacity',Number(run.closed));
-  svg.insertAdjacentHTML('beforeend','<g id="deliveryLayer"><polyline points="'+poly+'" stroke="white" stroke-width="17" fill="none" stroke-linejoin="round"/><polyline points="'+poly+'" stroke="#0d7657" stroke-width="10" fill="none" stroke-linejoin="round"/><polyline id="covered" stroke="#89ab9c" stroke-width="10" fill="none" stroke-linejoin="round"/>'+
+  svg.insertAdjacentHTML('beforeend','<g id="deliveryLayer"><polyline points="'+poly+'" stroke="white" stroke-width="12" fill="none" stroke-linejoin="round"/><polyline points="'+poly+'" stroke="#0d7657" stroke-width="7" fill="none" stroke-linejoin="round"/><polyline id="covered" stroke="#89ab9c" stroke-width="7" fill="none" stroke-linejoin="round"/>'+
     '<g transform="translate('+start+')"><circle r="14" fill="white" stroke="#095240" stroke-width="5"/><path d="M-6 -6h12V6H-6Z" fill="#095240"/></g>'+
     '<g transform="translate('+end+')"><circle r="17" fill="white"/><circle r="12" fill="#de5426"/><path d="M-6 0l6-6 6 6v6H-6Z" fill="white"/></g>'+
-    '<g id="pin"><circle r="34" fill="#106b5030"/><circle r="24" fill="#123d35" stroke="white" stroke-width="4"/><text text-anchor="middle" y="7" fill="white" font-size="20" font-weight="bold">'+trip.name+'</text></g></g>');
+    '<g id="pin"><circle r="26" fill="#106b5030"/><circle r="18" fill="#123d35" stroke="white" stroke-width="4"/><text text-anchor="middle" y="6" fill="white" font-size="16" font-weight="bold">'+trip.name+'</text></g></g>');
 }
 function updateMap(t){
   const {trip}=delivery;
   const p=sample(trip,t);
-  const x=384+p.x*2.1,y=270+p.z*2.1;
+  const [x,y]=project(p.x,p.z);
   $('pin').setAttribute('transform','translate('+x+' '+y+')');
   $('covered').setAttribute('points',trip.path.slice(0,Math.floor(t)+1).map(coord).concat([[x,y]]).map(p=>p.join(',')).join(' '));
 }
@@ -152,7 +182,7 @@ function present(){
   $('progress').firstElementChild.style.width=(t/end*100)+'%';
   $('time').textContent=clock(Math.floor(t));
   $('eta').textContent=clock(end);
-  $('etaLabel').textContent=n===4?'ARRIVED':('ETA · '+Math.ceil((end-t)/2)+' MIN LEFT');
+  $('etaLabel').textContent=n===4?'ARRIVED':('ETA · '+Math.ceil((end-t)/6)+' MIN LEFT');
   $('collect').hidden=n!==4;
   $('cancel').hidden=n>=2;
   $('pause').disabled=$('skip').disabled=n===4;
@@ -161,7 +191,7 @@ function present(){
 }
 function animate(now){
   if(!state.active || paused)return;
-  const t=state.active.tick+Math.max(0,Math.min(250,now-previous))*Number($('speed').value)/1400;
+  const t=state.active.tick+Math.max(0,Math.min(250,now-previous))*Number($('speed').value)/790;
   previous=now;
   state.active.tick=Math.min(t,delivery.end);
   present();
@@ -185,8 +215,8 @@ function track(){
   delivery=planFor(runs,order);focus=delivery.trip.name;checkpoint=-1;
   $('number').textContent='#'+String(order.id).slice(-6);
   $('bill').innerHTML=bill(order);
-  $('to').textContent=block(order.lobby)+' · Lift lobby';
-  $('assignment').innerHTML='<strong>Robot '+focus+' · '+weight(delivery.bag.grams)+'</strong>'+descriptions[focus]+'<br>'+delivery.trip.metres+' m from market'+(order.closed?' · Central bridge closed':'');
+  $('to').textContent=block(order.lobby)+' · '+handover(order.lobby);
+  $('assignment').innerHTML='<strong>Robot '+focus+' · '+weight(delivery.bag.grams)+'</strong>'+descriptions[focus]+'<br>'+delivery.trip.metres+' m from market'+(order.closed?' · Market walkway closed':'');
   $('robots').innerHTML=delivery.run.trips.map(trip=>'<button data-robot="'+trip.name+'">'+trip.name+(trip.name===focus?' · My order':' · Blk '+trip.lobby)+'</button>').join('');
   $('fallback').hidden=true;
   show('tracking');makeMap();camera('map');resume();
@@ -199,14 +229,15 @@ async function camera(next){
     if(loading)return;
     loading=true;$('followBtn').textContent='Loading…';
     try{
-      const {mountEstate}=await import('./estate.js');
+      const {mountEstate}=await import('./estate.js?v=41');
       if(!state.active || desired==='map')return;
-      engine=mountEstate($('estate'),delivery.run,unavailable);
+      engine=mountEstate($('estate'),delivery.run,unavailable,JSON.parse($('geometry').textContent));
     }catch{unavailable();return}
     finally{loading=false;$('followBtn').textContent='Follow in 3D'}
   }
   mode=next;
   const flat=mode==='map';
+  $('zoom').hidden=$('compass').hidden=!flat;
   svg.style.display=flat?'block':'none';
   $('estate').hidden=$('hud').hidden=$('robots').hidden=$('aboveBtn').hidden=flat;
   $('mapBtn').setAttribute('aria-pressed',flat);

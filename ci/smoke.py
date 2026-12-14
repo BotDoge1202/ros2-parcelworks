@@ -31,15 +31,15 @@ def main():
     def check(closed, lengths):
         until(lambda: len(snapshots) == 4 and len(positions) >= 2, "map, paths and motion")
         grid = snapshots["map"]
-        assert grid.header.frame_id == "map" and grid.info.resolution == 20.0
-        assert grid.data[5 * grid.info.width + 8] == (100 if closed else 0)
+        assert grid.header.frame_id == "map" and grid.info.resolution == 3.0
+        assert grid.data[23 * grid.info.width + 11] == (100 if closed else 0)
         for name, count in zip(("A1", "B2", "C3"), lengths):
             assert len(snapshots["path/" + name].poses) == count
         assert all(len(p.poses) == 3 for p in positions)
 
-    check(False, (23, 17, 24))
+    check(False, (29, 35, 56))
     for service, kind, request in [
-        ("close_bridge", SetBool, SetBool.Request(data=True)), ("reset", Trigger, Trigger.Request())
+        ("close_walkway", SetBool, SetBool.Request(data=True)), ("reset", Trigger, Trigger.Request())
     ]:
         client = listener.create_client(kind, "/parcelworks/" + service)
         assert client.wait_for_service(timeout_sec=10.0)
@@ -47,11 +47,11 @@ def main():
         positions.clear()
         response = client.call_async(request)
         until(response.done, service)
-        assert response.result().success and "makespan=24" in response.result().message
-        check(True, (23, 25, 24))
-    until(lambda: positions[-1].poses[1].position.x == 10.0 and positions[-1].poses[1].position.y == 110.0, "last delivery")
+        assert response.result().success and "makespan=75" in response.result().message
+        check(True, (29, 50, 76))
+    until(lambda: positions[-1].poses[2].position.y == 4.5, "last delivery")
     assert [(p.position.x, p.position.y) for p in positions[-1].poses] == [
-        (10.0, 190.0), (10.0, 110.0), (10.0, 30.0)]
+        (73.5, 94.5), (22.5, 55.5), (52.5, 4.5)]
 
     settings = listener.create_client(SetParameters, "/parcelworks/set_parameters")
     assert settings.wait_for_service(timeout_sec=10.0)
@@ -62,12 +62,12 @@ def main():
         change = settings.call_async(SetParameters.Request(parameters=[parameter]))
         until(change.done, "resident time change")
         assert change.result().results[0].successful == valid
-    check(True, (23, 31, 24))
+    check(True, (29, 91, 76))
     rice = snapshots["path/B2"].poses
-    assert all(p.pose.position.x == 330.0 for p in rice[:7])
-    assert rice[7].pose.position.x == 310.0
-    assert rice[-1].pose.position.x == 10.0
-    print("Verified routes, motion, bridge closure, reset, lobby arrivals and rescheduling")
+    assert all(p.pose.position.x == 1.5 for p in rice[:45])
+    assert rice[45].pose.position.x == 4.5
+    assert rice[-1].pose.position.x == 22.5
+    print("Verified routes, motion, walkway closure, reset, lobby arrivals and rescheduling")
     listener.destroy_node()
     rclpy.shutdown()
 

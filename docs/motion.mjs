@@ -1,5 +1,7 @@
-// One world unit is a metre. Negate northing so that north is -Z in Three.js.
-export const world = ([x,y]) => [(x-8)*20, (5-y)*20];
+// Local metres along the two main streets. The tracking map rotates to true north.
+export const world = ([x,y]) => [3*x-60,42-3*y];
+const c=Math.cos(31.8*Math.PI/180),s=Math.sin(31.8*Math.PI/180);
+export const project=(x,z)=>[374+2.22*(x*c+z*s),261+2.22*(z*c-x*s)];
 
 export function sample(trip,time) {
   const {path,pickup}=trip;
@@ -24,7 +26,7 @@ export function sample(trip,time) {
   if(f<.2 && i>0)turn=blend(heading(i-1),yaw,.5+f*2.5);
   if(f>.8 && i+1<end)turn=blend(yaw,heading(i+1),(f-.8)*2.5);
   let distance=0;
-  for(let j=0;j<i;j++)if(angle(j)!==null)distance+=20;
+  for(let j=0;j<i;j++)if(angle(j)!==null)distance+=3;
   return {x:ax+(bx-ax)*u,z:az+(bz-az)*u,angle:turn,
     distance:distance+Math.hypot(bx-ax,bz-az)*u,loaded:t>=pickup && t<end};
 }

@@ -41,4 +41,4 @@ export function stage(trip,t){
   return left<=0?4:left<=4?3:t>=trip.pickup?2:t>trip.hold?1:0;
 }
 export const money=cents=>'S$'+(cents/100).toFixed(2);
-export const clock=t=>'6:'+Math.floor(30+t/2)+(t%2?':30':'')+' pm';
+export const clock=t=>'6:'+Math.floor(30+t/6)+(t%6?':'+(t%6)*10:'')+' pm';

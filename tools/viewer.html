@@ -6,7 +6,7 @@
 <title>Parcelworks · Geylang Bahru Market</title>
 <meta name="theme-color" content="#08644d">
 <meta name="description" content="Order a local favourite from a simulated Geylang Bahru market and follow your ROS 2 delivery robot on the map or in 3D.">
-<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="app.css?v=41">
 </head>
 <body>
 <header><div class="wrap bar">
@@ -20,7 +20,7 @@
 <div class="banner">
 <div><small>GEYLANG BAHRU &nbsp; / &nbsp; BLK 69</small>
 <h1>Market run<span>.</span></h1>
-<p>From your neighbourhood stalls <br>to your lift lobby by robot.</p></div>
+<p>From your neighbourhood stalls <br>to your block by robot.</p></div>
 </div>
 <div class="line head"><h2>Stall picks</h2><span id="count"></span></div>
 <nav id="categories" aria-label="Filter market"></nav>
@@ -28,7 +28,7 @@
 </section>
 <aside class="panel cart" id="cart">
 <div class="line"><h2>Your basket</h2><button id="clear" class="plain">Clear</button></div>
-<label>Deliver to<select id="address" aria-label="Delivery block"><option value="66">Blk 66 · Geylang Bahru</option><option value="68">Blk 68 · Geylang Bahru</option><option value="71">Blk 71 · Geylang Bahru</option></select></label>
+<label>Deliver to<select id="address" aria-label="Delivery block"><option value="66">Blk 66 · Kallang Bahru</option><option value="68">Blk 68 · Geylang Bahru</option><option value="71">Blk 71 · Kallang Bahru</option></select></label>
 <div id="contents"></div>
 <div id="totals"></div>
 <button id="review" class="primary">Review order</button>
@@ -41,7 +41,7 @@
 <h1>Review order</h1>
 <div id="receipt"></div>
 <label>Earliest collection<select id="slot"><option value="0">As soon as possible</option><option value="10">From 6:40 pm</option><option value="15">From 6:45 pm</option></select></label>
-<label class="check"><input type="checkbox" id="works">Simulate works on the central footbridge</label>
+<label class="check"><input type="checkbox" id="works">Simulate a walkway closure beside the amphitheatre</label>
 <div class="quote" id="quote" aria-live="polite"></div>
 <button id="place" class="primary">Place demo order</button>
 <p class="hint">No charge. This runs a simulated delivery starting at 6:30 pm.</p>
@@ -55,9 +55,13 @@
 <button id="expand" aria-label="Expand view">⛶</button></div>
 <div class="stage">
 {{MAP}}
+<script type="application/json" id="geometry">{{GEO}}</script>
+<div id="zoom"><button id="near" aria-label="Zoom in">+</button><button id="far" aria-label="Zoom out">−</button><button id="recenter" aria-label="Centre delivery">◎</button></div>
+<span id="compass" aria-hidden="true">▲ N</span>
 <canvas hidden id="estate" aria-label="3D delivery in Geylang Bahru. Drag to orbit."></canvas>
 <span class="hud" id="hud" hidden></span>
 </div>
+<div class="credits"><span><i></i> Approx. shelter</span><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap contributors</a></div>
 <div class="row" id="robots" hidden></div>
 <div class="line controls">
 <button id="pause">Pause</button><span id="time"></span>
@@ -78,11 +82,11 @@
 <button class="plain" id="cancel">Cancel order</button>
 </aside></div></section>
 <section class="panel narrow" id="complete" hidden></section>
-<p class="foot">Geylang Bahru, Kallang · Simulated routes and prices · <a href="https://github.com/BotDoge1202/ros2-parcelworks">ROS 2 source ↗</a></p>
+<p class="foot">Geylang Bahru, Kallang · Simulated routes, collection points and prices · <a href="https://github.com/BotDoge1202/ros2-parcelworks">ROS 2 source ↗</a></p>
 </main>
 <dialog id="history"><div class="line"><h2>My orders</h2><button id="closeHistory" aria-label="Close orders">✕</button></div><div id="past"></div></dialog>
 <dialog id="confirm"><h2>Cancel this order?</h2><p>The robot will stop. Your items will go back in your basket.</p><div class="row"><button id="keep">Keep tracking</button><button class="primary" id="yes">Cancel order</button></div></dialog>
 <div id="toast" role="status" hidden></div>
 <script id="plans" type="application/json">{{DATA}}</script>
-<script type="module" src="app.js"></script>
+<script type="module" src="app.js?v=41"></script>
 </body></html>

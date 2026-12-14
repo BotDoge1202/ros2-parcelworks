@@ -2,19 +2,19 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { basket, planFor, stage, clock, money } from "../docs/orders.mjs";
-import { sample, world } from "../docs/motion.mjs";
+import { sample, world, project } from "../docs/motion.mjs";
 
 const html = readFileSync(new URL("../docs/index.html", import.meta.url), "utf8");
 const runs = JSON.parse(html.match(/<script id="plans" type="application\/json">(.*)<\/script>/)[1]);
 assert.equal(runs.length, 54);
 
 for (const run of runs) {
-  test("3D follows planner, bridge closed=" + run.closed + " slot=" + run.slot + " Blk " + run.lobby + " " + run.service, () => {
-    const lobby = { "66": [-160,0], "68": [-160,-80], "71": [-160,80] };
+  test("3D follows planner, walkway closed=" + run.closed + " slot=" + run.slot + " Blk " + run.lobby + " " + run.service, () => {
+    const lobby = { "66": [-39,-12], "68": [12,-51], "71": [-9,39] };
     const selected = run.trips.find(t=>t.name===run.service);
     assert.equal(selected.lobby,run.lobby);
-    assert.deepEqual(selected.path[selected.pickup],[14,5]);
-    assert.ok(selected.path.length-1 >= run.slot*2);
+    assert.deepEqual(selected.path[selected.pickup],[11,31]);
+    assert.ok(selected.path.length-1 >= run.slot*6);
     for (const trip of run.trips) {
       const last = trip.path.length - 1;
       let distance = 0;
@@ -31,7 +31,9 @@ for (const run of runs) {
         if (Number.isInteger(t)) assert.deepEqual([p.x,p.z], [x,z]);
         if (t>=last) assert.deepEqual([p.x,p.z],lobby[trip.lobby]);
         if (t<=trip.hold) assert.equal(distance,0);
-        if (run.closed && Math.abs(p.x)<20) assert.equal(Math.abs(p.z),80);
+        if (run.closed) assert.ok(p.x!==-27 || Math.abs(p.z+27)>=3);
+        const [east,south]=project(p.x,p.z);
+        assert.ok(east>0 && east<768 && south>0 && south<528);
       }
     }
   });
@@ -59,8 +61,34 @@ test("Every checkout selects its own route and advances to collection", () => {
   }
 });
 
-test("Bridge works delay an immediate heavy order at Block 66", () => {
+test("Walkway works delay an immediate heavy order at Block 66", () => {
   const eta=closed=>clock(planFor(runs,{cart:{rice:2},lobby:"66",slot:0,closed}).end);
-  assert.equal(eta(false),"6:38 pm");
-  assert.equal(eta(true),"6:42 pm");
+  assert.equal(eta(false),"6:35:40 pm");
+  assert.equal(eta(true),"6:38:10 pm");
+});
+
+test("Routes remain outside mapped buildings and finish at the selected frontage",()=>{
+  const geo=JSON.parse(html.match(/<script type="application\/json" id="geometry">(.*)<\/script>/)[1]);
+  const blocks=geo.features.filter(f=>f.kind==='block' && !f.shelter);
+  const clearance=([x,z],poly)=>{
+    let inside=false, nearest=Infinity;
+    for(let i=1;i<poly.length;i++){
+      const [u,v]=poly[i-1],[a,b]=poly[i],dx=a-u,dz=b-v;
+      if((v>z)!==(b>z) && x<u+dx*(z-v)/dz)inside=!inside;
+      const t=Math.max(0,Math.min(1,((x-u)*dx+(z-v)*dz)/(dx*dx+dz*dz||1)));
+      nearest=Math.min(nearest,Math.hypot(x-u-dx*t,z-v-dz*t));
+    }
+    return inside ? -nearest : nearest;
+  };
+  const points=new Map();
+  for(const run of runs)for(const t of run.trips){
+    const block=blocks.find(b=>b.number===t.lobby);
+    assert.ok(clearance(world(t.path.at(-1)),block.p)<6);
+    for(let i=0;i<t.path.length-1;i++)for(let j=0;j<6;j++){
+      const {x,z}=sample(t,i+j/6);
+      points.set(x+','+z,[x,z]);
+    }
+  }
+  for(const point of points.values())for(const b of blocks)
+    assert.ok(clearance(point,b.p)>.72,'Footprint '+b.id+' at '+point);
 });

@@ -1,23 +1,23 @@
 import unittest
 from itertools import combinations
 
-from parcelworks.demo import BRIDGE, CLASSES, LOBBIES, SLOTS, clock, scenario
+from parcelworks.demo import CLOSURE, CLASSES, LOBBIES, SLOTS, clock, scenario
 from parcelworks.planner import Floor, Order, Robot, at, dispatch, distance, plan, score
 
 
 class DispatchTest(unittest.TestCase):
     def test_resident_handoffs(self):
-        for closed, arrivals in [(False, ("18:38", "18:40", "18:45")),
-                                 (True, ("18:42", "18:42", "18:45"))]:
+        for closed, arrivals in [(False, ("18:35:40", "18:40", "18:45")),
+                                 (True, ("18:38:10", "18:42:50", "18:45"))]:
             for slot, eta in zip(SLOTS, arrivals):
                 _, trips = scenario(closed, slot)
-                heavy = next(t for t in trips if t.order.drop == (0, 5))
+                heavy = next(t for t in trips if LOBBIES[t.order.drop] == "66")
                 self.assertEqual(heavy.robot.name, "B2")
                 self.assertEqual(clock(heavy.duration), eta)
-                self.assertNotIn(heavy.order.drop, heavy.path[:slot * 2])
-                self.assertGreaterEqual(heavy.duration, slot * 2)
+                self.assertNotIn(heavy.order.drop, heavy.path[:slot * 6])
+                self.assertGreaterEqual(heavy.duration, slot * 6)
                 if slot == 15:
-                    hold = 6 if closed else 14
+                    hold = 44 if closed else 56
                     self.assertEqual(heavy.path[:hold+1], (heavy.robot.start,) * (hold+1))
                     self.assertNotEqual(heavy.path[hold+1], heavy.robot.start)
         with self.assertRaises(ValueError):
@@ -28,7 +28,7 @@ class DispatchTest(unittest.TestCase):
         self.assertIsNone(plan(Floor(3, 1, frozenset()), (0, 0), job, [], 6))
 
     def test_estate_routes(self):
-        for closed, expected in [(False, (23, 61)), (True, (24, 69))]:
+        for closed, expected in [(False, (55, 117)), (True, (75, 152))]:
             self.assertEqual(score(scenario(closed)[1]), expected)
             for slot in SLOTS:
                 for lobby in LOBBIES.values():
@@ -39,9 +39,9 @@ class DispatchTest(unittest.TestCase):
         floor, trips = scenario(closed, slot, lobby, service)
         trip = next(t for t in trips if t.robot.name == service)
         self.assertEqual(LOBBIES[trip.order.drop], lobby)
-        self.assertGreaterEqual(trip.duration, slot * 2)
+        self.assertGreaterEqual(trip.duration, slot * 6)
         self.assertEqual(len(set(t.order.name for t in trips)), 3)
-        self.assertEqual(floor.free(BRIDGE), not closed)
+        self.assertEqual(floor.free(CLOSURE), not closed)
         for t in trips:
             self.assertTrue(t.order.fits(t.robot))
             self.assertEqual(t.path[0], t.robot.start)
