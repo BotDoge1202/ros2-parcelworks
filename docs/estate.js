@@ -1,8 +1,8 @@
 // Georeferenced district in local metres. Geometry © OpenStreetMap contributors, ODbL.
-import {neighbourhood} from './neighbours.js?v=61';
+import {neighbourhood} from './neighbours.js?v=71';
 import * as T from './vendor/three.module.min.js';
 import { RoundedBoxGeometry } from './vendor/RoundedBoxGeometry.js';
-import { sample, world, passing } from './motion.mjs?v=61';
+import { sample, world, passing } from './motion.mjs?v=71';
 
 const PI = Math.PI, TAU = 2*PI;
 const clamp = T.MathUtils.clamp;
@@ -498,7 +498,7 @@ export function mountEstate(canvas, initialRun, onLost, geo) {
     const selected=run.trips.find(trip=>trip.name===active);
     if(trailKey!==selected){trail(selected);trailKey=selected}
     gate.visible=run.closed;
-    animateStreet(t);
+    animateStreet(t,run.extra);
     let target;
     run.trips.forEach((trip,i)=>{
       const p=sample(trip,t);

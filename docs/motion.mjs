@@ -39,3 +39,14 @@ export function sample(trip,time){
     distance:distances[i]+(distances[i+1]-distances[i])*f,
     loaded:t>=pickup*steps && t<last};
 }
+
+export function withCrossing(delivery,side){
+  if(side!=='left' && side!=='right')return delivery;
+  const {run,trip}=delivery, crossing=run.crossings[side];
+  const {start,frames,offset}=crossing;
+  const path=trip.frames.slice();
+  path.splice(start*trip.steps,frames.length,...frames);
+  const changed={...trip,frames:path,passes:{...trip.passes,[start]:offset}};
+  return {...delivery,trip:changed,run:{...run,trips:run.trips.map(r=>r===trip?changed:r),
+    crossing}};
+}

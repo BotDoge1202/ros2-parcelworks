@@ -8,7 +8,7 @@ from functools import lru_cache
 from math import dist
 
 from .demo import METRES
-from .pedestrians import PEOPLE
+from .pedestrians import Crossing, PEOPLE
 from .planner import Trip
 
 STEPS = 8  # trajectory intervals per ten-second dispatch tick
@@ -249,3 +249,43 @@ def check_clearance(motions, people):
                     continue
                 if not separated(a, b, p, q, CLEARANCE):
                     raise ValueError(f"Pedestrian conflict at sample {k}")
+
+
+def market_crossing(motions, name, people, from_left, frame=0):
+    """Plan one extra crossing ahead of the robot without changing fleet timing.
+
+    The open market approach has two gaps between the regular crossing flows.
+    Only replace an unstarted straight section. A failed request leaves all
+    published trajectories intact.
+    """
+    original = next(m for m in motions if m.trip.robot.name == name)
+    points = list(map(world, original.trip.path))
+    for start in range(original.pickup-2):
+        window = points[start:start+4]
+        x, z = window[0]
+        if z != -51 or x not in (-48, -45) or window[-1] != (x+9, z):
+            continue
+        if any(abs(start-other) < 3 for other in original.passes):
+            continue
+        shopper = Crossing(x+4.5, start+1.125, 1 if from_left else -1)
+        if frame > (shopper.mid - shopper.half_time)*STEPS:
+            continue
+        crowd = (*people, shopper)
+        offset = pass_offset(window, start, crowd)
+        if not offset:
+            continue
+        # Keep the longitudinal acceleration, previous poses and ETA. Apply
+        # the same lateral profile used at dispatch to just these three ticks.
+        frames = original.frames.copy()
+        for step in range(1, 3*STEPS):
+            k = start*STEPS + step
+            u, v = frames[k]
+            frames[k] = u, round(v + arc(offset, step/STEPS), 4)
+        updated = replace(original, frames=frames, passes={**original.passes, start: offset})
+        fleet = [updated if m is original else m for m in motions]
+        try:
+            check_clearance(fleet, crowd)
+        except ValueError:
+            continue
+        return updated, shopper, start
+    raise ValueError("No clear market crossing remains ahead of this robot")

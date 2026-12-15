@@ -3,10 +3,10 @@ from itertools import product
 from math import dist
 
 from parcelworks.avoidance import (
-    CLEARANCE, STEPS, crowd_at, pass_offset, ros_xy, separated, trajectories, world,
+    CLEARANCE, STEPS, crowd_at, market_crossing, pass_offset, ros_xy, separated, trajectories, world,
 )
 from parcelworks.demo import CLASSES, LOBBIES, SLOTS, scenario
-from parcelworks.pedestrians import Walk
+from parcelworks.pedestrians import PEOPLE, Walk
 
 
 class AvoidanceTest(unittest.TestCase):
@@ -36,6 +36,23 @@ class AvoidanceTest(unittest.TestCase):
         self.assertEqual(pass_offset(points, 0, (north, south)), 0)
         self.assertEqual(pass_offset(points, 0, ()), 0)
         self.assertEqual(pass_offset(points, 10, (south,)), 0)
+
+    def test_extra_shopper_changes_only_future_steering(self):
+        fleet = trajectories(scenario()[1])
+        base = fleet[1]
+        for left in (True, False):
+            updated, person, start = market_crossing(fleet, "B2", PEOPLE, left, 6*STEPS)
+            self.assertEqual(updated.trip, base.trip)
+            self.assertEqual(updated.waits, base.waits)
+            self.assertEqual(updated.frames[:start*STEPS+1], base.frames[:start*STEPS+1])
+            self.assertEqual(updated.frames[(start+3)*STEPS:], base.frames[(start+3)*STEPS:])
+            self.assertEqual(updated.passes[start], -1.4 if left else 1.4)
+            mid = int(person.mid*STEPS)
+            self.assertLess(dist(base.frames[mid], person.position(person.mid)), CLEARANCE)
+            self.assertGreater(dist(updated.frames[mid], person.position(person.mid)), CLEARANCE)
+            self.assertNotIn(start, base.passes)
+        with self.assertRaisesRegex(ValueError, "No clear market crossing"):
+            market_crossing(fleet, "B2", PEOPLE, True, 11*STEPS)
 
     def test_narrow_crossing_waits_then_resumes(self):
         rice = trajectories(scenario()[1])[1]

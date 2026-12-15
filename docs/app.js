@@ -1,6 +1,6 @@
 import {products,basket,planFor,stage,money,clock} from './orders.mjs?v=4';
-import {people,pedestrian} from './street.mjs?v=61';
-import {sample,passing,project} from './motion.mjs?v=61';
+import {people,pedestrian,extraShopper} from './street.mjs?v=71';
+import {sample,passing,project,withCrossing} from './motion.mjs?v=71';
 
 const $=id=>document.getElementById(id);
 const runs=JSON.parse($('plans').textContent);
@@ -131,7 +131,7 @@ $('near').onclick=()=>{zoom+=.5;positionMap()};
 $('far').onclick=()=>{zoom-=.5;if(offset)offset=offset.map((n,i)=>{const d=i?264:384;return Math.max(d/zoom,Math.min(n,2*d-d/zoom))});positionMap()};
 $('recenter').onclick=()=>{offset=null;zoom=1;positionMap()};
 svg.onpointerdown=e=>{
-  if(zoom<=1)return;
+  if(zoom<=1||replay)return;
   svg.setPointerCapture(e.pointerId);
   drag=[e.clientX,e.clientY,...(offset||[384,264])];
 };
@@ -145,10 +145,14 @@ svg.onpointermove=e=>{
   positionMap();
 };
 svg.onlostpointercapture=()=>{drag=null};
-function makeMap(){
-  $('recenter').onclick();
+function makeMap(view){
+  svg.classList.toggle('closeup',!!replay);
+  if(replay){
+    const [x,y]=project(view.run.crossing.walker.x,-51);
+    svg.setAttribute('viewBox',[x-56,y-38.5,112,77].join(' '));
+  }else positionMap();
   svg.querySelector('#deliveryLayer')?.remove();
-  const {trip,run}=delivery;
+  const {trip,run}=view;
   const points=trip.frames.map(([x,z])=>project(x,z).map(n=>n.toFixed(2)));
   mapPoints=points.map(p=>p.join(','));
   const end=points.at(-1).join(' ');
@@ -160,10 +164,10 @@ function makeMap(){
     '<g transform="translate('+end+')"><circle r="17" fill="white"/><circle r="12" fill="#de5426"/><path d="M-6 0l6-6 6 6v6H-6Z" fill="white"/></g>'+
     '<g id="walkers" aria-hidden="true" fill="#cd6916" stroke="white" stroke-width="1.45">'+
     people.map(()=>'<circle r="3.2"/>').join('')+'</g>'+
+    (run.extra?'<circle id="extraDot" r="6" fill="#ffb01f" stroke="#683800" stroke-width="1.7"/>':'')+
     '<g id="pin"><circle r="26" fill="#106b5030"/><circle r="18" fill="#123d35" stroke="white" stroke-width="4"/><text text-anchor="middle" y="6" fill="white" font-size="16" font-weight="bold">'+trip.name+'</text></g></g>');
 }
-function updateMap(t){
-  const {trip}=delivery;
+function updateMap(t,{trip,run}){
   const p=sample(trip,t);
   const [x,y]=project(p.x,p.z);
   const dots=$('walkers').children;
@@ -171,23 +175,34 @@ function updateMap(t){
     const h=pedestrian(w,t),[u,v]=project(h.x,h.z);
     dots[w.id].setAttribute('cx',u);dots[w.id].setAttribute('cy',v);
   }
-  $('pin').setAttribute('transform','translate('+x+' '+y+')');
+  if(run.extra){
+    const h=pedestrian(run.extra,t),[u,v]=project(h.x,h.z);
+    $('extraDot').setAttribute('cx',u);$('extraDot').setAttribute('cy',v);
+  }
+  $('pin').setAttribute('transform','translate('+x+' '+y+')'+(replay?' scale(.11)':''));
   $('covered').setAttribute('points',mapPoints.slice(0,Math.floor(t*trip.steps)+1).concat(x+','+y).join(' '));
 }
 function present(){
   const order=state.active;
   if(!order)return;
-  const {trip,run,end}=delivery;
-  const t=order.tick;
+  const view=replay?.view??delivery;
+  const {trip,run,end}=view;
+  const t=replay?.tick??order.tick;
+  crossingControls(order,view,t);
   const visible=mode==='street'||mode==='above'?run.trips.find(r=>r.name===focus):trip;
-  const action=r=>passing(r,t)?'pass':r.waits[Math.floor(t)];
+  const action=r=>{
+    const event=run.crossing;
+    if(r===trip && event && t>=event.start && t<event.start+3)return 'steer';
+    return passing(r,t)?'pass':r.waits[Math.floor(t)];
+  };
   const waiting=action(visible);
-  const note=reason=>reason==='pass'?'Passing a pedestrian':
+  const note=reason=>reason==='steer'?('Steering '+(run.crossing.offset<0?'left':'right')+' around shopper'):
+    reason==='pass'?'Passing a pedestrian':
     reason==='pedestrian'?'Yielding to pedestrian':'Waiting for robot';
-  $('givingWay').classList.toggle('passing',waiting==='pass');
+  $('givingWay').classList.toggle('passing',waiting==='pass'||waiting==='steer');
   $('givingWay').hidden=!waiting || mode==='junction';
   if(waiting)$('givingWay').textContent=note(waiting);
-  if(mode==='map')updateMap(t);
+  if(mode==='map')updateMap(t,view);
   else{
     engine.draw(t,run);
     const watched=run.trips.find(r=>r.name===focus);
@@ -195,12 +210,14 @@ function present(){
       focus+' · Blk '+watched.lobby+(waiting?'':' · '+labels[stage(watched,t)]);
     if($('hud').textContent!==status)$('hud').textContent=status;
   }
+  if(replay)return;
   const n=stage(trip,t);
   const reason=action(trip);
   const phase=reason?note(reason):labels[n];
   if($('phase').textContent!==phase){
     $('phase').textContent=phase;
-    $('next').textContent=reason==='pass'?'Your robot is steering around a shopper and will rejoin the path.':
+    $('next').textContent=reason==='steer'?'Your robot is moving '+Math.abs(run.crossing.offset)+' m to the side to pass the shopper in the yellow cap.':
+      reason==='pass'?'Your robot is steering around a shopper and will rejoin the path.':
       reason==='pedestrian'?'Your robot will move once the pedestrian is clear.':
       reason?'Your robot is waiting for the path ahead to clear.':prompts[n];
   }
@@ -214,6 +231,66 @@ function present(){
   $('pause').textContent=n===4?'Arrived':paused?'Resume':'Pause';
   if(Math.floor(t)!==checkpoint){checkpoint=Math.floor(t);persist()}
 }
+// A replay has its own clock. The order and its receipt never rewind.
+let replay=null;
+function scenarioFor(order,side){
+  const view=withCrossing(planFor(runs,order),side);
+  if(view.run.crossing)view.run.extra=extraShopper(view.run.crossing);
+  return view;
+}
+function crossingControls(order,{run,trip},t){
+  const crossing=run.crossing??run.crossings.left;
+  const cutoff=crossing.walker.mid-crossing.walker.half_time;
+  const started=t>cutoff,done=t>=crossing.start+3;
+  const text=(id,s)=>{if($(id).textContent!==s)$(id).textContent=s};
+  text('challengeTitle',replay?'Crossing replay':done?'Replay the crossing':
+    run.extra?'Shopper from the '+order.crossing:started?'Passing the market':'Send a shopper across');
+  text('challengeHint',replay?'Your order is paused':done?'Compare both directions':
+    run.extra?'Look for the yellow cap':started?'Replay available shortly':trip.name+' · Market approach');
+  $('returnToOrder').hidden=!replay;
+  $('directions').hidden=!!replay;
+  for(const b of $('directions').children){
+    b.disabled=started&&!done;
+    b.setAttribute('aria-pressed',!done && b.dataset.side===order.crossing);
+  }
+}
+function playClip(now){
+  replay.tick+=Math.max(0,Math.min(250,now-previous))/1000;
+  previous=now;
+  if(replay.tick>=replay.view.run.crossing.start+4){endClip();return}
+  present();frame=requestAnimationFrame(playClip);
+}
+function endClip(){
+  if(!replay)return;
+  cancelAnimationFrame(frame);
+  focus=replay.focus;
+  replay=null;
+  for(const id of ['pause','speed','skip','collect','cancel'])$(id).disabled=false;
+  makeMap(delivery);
+  camera(mode);
+  if(!paused)resume();
+}
+$('returnToOrder').onclick=endClip;
+$('directions').onclick=e=>{
+  const side=e.target.dataset.side;
+  if(!side||replay)return;
+  const order=state.active;
+  const view=scenarioFor(order,side);
+  const {start,walker}=view.run.crossing;
+  if(order.tick<=walker.mid-walker.half_time){
+    order.crossing=side;delivery=view;persist();
+  }else if(order.tick>=start+3){
+    cancelAnimationFrame(frame);
+    replay={view,tick:start-2,focus};
+    for(const id of ['pause','speed','skip','collect','cancel'])$(id).disabled=true;
+    previous=performance.now();
+    frame=requestAnimationFrame(playClip);
+  }else return;
+  focus=view.trip.name;
+  makeMap(view);
+  if(replay && !$('mapPanel').classList.contains('expanded'))$('mapPanel').scrollIntoView({block:'start'});
+  camera(mode==='junction'?'street':mode);
+};
 function animate(now){
   if(!state.active || paused)return;
   const t=state.active.tick+Math.max(0,Math.min(250,now-previous))*Number($('speed').value)/790;
@@ -237,14 +314,14 @@ $('skip').onclick=()=>{
 document.addEventListener('visibilitychange',()=>{if(state.active){previous=performance.now();persist()}});
 function track(){
   const order=state.active;
-  delivery=planFor(runs,order);focus=delivery.trip.name;checkpoint=-1;
+  delivery=scenarioFor(order,order.crossing);focus=delivery.trip.name;checkpoint=-1;
   $('number').textContent='#'+String(order.id).slice(-6);
   $('bill').innerHTML=bill(order);
   $('to').textContent=block(order.lobby)+' · '+handover(order.lobby);
   $('assignment').innerHTML='<strong>Robot '+focus+' · '+weight(delivery.bag.grams)+'</strong>'+descriptions[focus]+'<br>'+delivery.trip.metres+' m from market'+(order.closed?' · Market walkway closed':'');
   $('robots').innerHTML=delivery.run.trips.map(trip=>'<button data-robot="'+trip.name+'">'+trip.name+(trip.name===focus?' · My order':' · Blk '+trip.lobby)+'</button>').join('');
   $('fallback').hidden=true;
-  show('tracking');makeMap();camera('map');resume();
+  show('tracking');$('recenter').onclick();makeMap(delivery);camera('map');resume();
 }
 
 let desired='map';
@@ -254,7 +331,7 @@ async function camera(next){
     if(loading)return;
     loading=true;$('followBtn').textContent='Loading…';
     try{
-      const {mountEstate}=await import('./estate.js?v=61');
+      const {mountEstate}=await import('./estate.js?v=71');
       if(!state.active || desired==='map')return;
       engine=mountEstate($('estate'),delivery.run,unavailable,JSON.parse($('geometry').textContent));
     }catch{unavailable();return}
@@ -262,7 +339,7 @@ async function camera(next){
   }
   mode=next;
   const flat=mode==='map';
-  $('zoom').hidden=$('compass').hidden=!flat;
+  $('zoom').hidden=$('compass').hidden=!flat||!!replay;
   svg.style.display=flat?'block':'none';
   $('estate').hidden=$('hud').hidden=$('robots').hidden=$('aboveBtn').hidden=$('junctionBtn').hidden=flat;
   $('mapBtn').setAttribute('aria-pressed',flat);

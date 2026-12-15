@@ -68,3 +68,17 @@ PEOPLE = (
     Walk(-43, -8.15, -59, -8.15, 7, 1.13),
     Walk(24, -51, 47, -51, 9, 0.89),
 )
+
+
+@dataclass(frozen=True)
+class Crossing:
+    """One shopper crossing the open market approach, then waiting on the far side."""
+    x: float
+    mid: float
+    direction: int
+    speed: float = 1.35
+    half_time: float = 2.5
+
+    def position(self, tick):
+        elapsed = min(self.half_time, max(-self.half_time, tick - self.mid))
+        return self.x, -51 + self.direction * self.speed * elapsed

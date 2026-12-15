@@ -11,7 +11,7 @@ from std_srvs.srv import SetBool, Trigger
 
 from .demo import CLASSES, LOBBIES, METRES, ROBOTS, SLOTS, clock, scenario
 from .planner import score
-from .avoidance import STEPS, crowd_at, ros_xy, trajectories
+from .avoidance import STEPS, crowd_at, market_crossing, ros_xy, trajectories
 from .pedestrians import PEOPLE
 
 
@@ -41,6 +41,7 @@ class Fleet(Node):
         self.poses = self.create_publisher(PoseArray, "~/robots", 10)
         self.walkers = self.create_publisher(PoseArray, "~/pedestrians", 10)
         self.create_service(SetBool, "~/close_walkway", self.change)
+        self.create_service(SetBool, "~/add_crossing", self.add_crossing)
         self.create_service(Trigger, "~/reset", self.reset)
         self.declare_parameter("meet_minutes", 0)
         self.declare_parameter("lobby", "66")
@@ -73,7 +74,8 @@ class Fleet(Node):
         motions = trajectories(trips, self.people)
         self.closed, self.frame = closed, 0
         self.finish, total = score([m.trip for m in motions])
-        self.routes = []
+        self.motions = motions
+        self.routes = {}
         grid = OccupancyGrid()
         grid.header.frame_id = "map"
         grid.header.stamp = self.get_clock().now().to_msg()
@@ -86,16 +88,42 @@ class Fleet(Node):
         self.grid_pub.publish(grid)
         for motion in motions:
             trip = motion.trip
-            route = list(route_poses(motion.frames))
-            self.routes.append(route)
-            path = Path(header=grid.header)
-            path.poses = [PoseStamped(header=grid.header, pose=p) for p in route]
-            self.paths[trip.robot.name].publish(path)
+            self.publish_route(motion, grid.header)
             self.get_logger().info(f"{trip.robot.name} -> Blk {LOBBIES[trip.order.drop]} "
                                    f"at {clock(trip.duration)} for {trip.order.name}, "
                                    f"passes={len(motion.passes)} waits={len(motion.waits)}")
         self.advance()
         return f"walkway_closed={closed} makespan={self.finish} total={total}"
+
+    def publish_route(self, motion, header):
+        name = motion.trip.robot.name
+        route = list(route_poses(motion.frames))
+        path = Path(header=header)
+        path.poses = [PoseStamped(header=header, pose=p) for p in route]
+        self.paths[name].publish(path)
+        self.routes[name] = route
+
+    def add_crossing(self, request, response):
+        if not self.people or len(self.people) != len(PEOPLE):
+            response.message = "Enable pedestrians and request only one crossing per run"
+            response.success = False
+            return response
+        name = self.get_parameter("service").value
+        try:
+            motion, shopper, start = market_crossing(
+                self.motions, name, self.people, request.data, self.frame)
+        except ValueError as error:
+            response.success, response.message = False, str(error)
+            return response
+        header = Path().header
+        header.frame_id = "map"
+        header.stamp = self.get_clock().now().to_msg()
+        self.publish_route(motion, header)
+        self.people = (*self.people, shopper)
+        self.motions = [motion if m.trip.robot.name == name else m for m in self.motions]
+        response.success = True
+        response.message = f"{name} adjusted at frame {self.frame}, pass at {clock(start)}"
+        return response
 
     def change(self, request, response):
         response.message = self.restart(request.data)
@@ -111,7 +139,7 @@ class Fleet(Node):
         positions = PoseArray()
         positions.header.frame_id = "map"
         positions.header.stamp = self.get_clock().now().to_msg()
-        positions.poses = [route[min(self.frame, len(route)-1)] for route in self.routes]
+        positions.poses = [route[min(self.frame, len(route)-1)] for route in self.routes.values()]
         walkers = crowd_at(self.frame / STEPS, self.people)
         self.walkers.publish(PoseArray(header=positions.header, poses=[pose(p) for p in walkers]))
         self.poses.publish(positions)

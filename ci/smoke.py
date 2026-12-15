@@ -53,12 +53,27 @@ def main():
     # Discovery may have taken longer than the first pass. Start at dispatch.
     reset = listener.create_client(Trigger, "/parcelworks/reset")
     assert reset.wait_for_service(timeout_sec=10.0)
+    crossing = listener.create_client(SetBool, "/parcelworks/add_crossing")
+    assert crossing.wait_for_service(timeout_sec=10.0)
     restarted = reset.call_async(Trigger.Request())
     until(restarted.done, "restart for steering check")
     assert restarted.result().success
     positions.clear()
+    until(lambda: len(positions) >= 4, "fleet already in motion")
+    change = crossing.call_async(SetBool.Request(data=True))
+    until(change.done, "request for an extra shopper")
+    assert change.result().success, change.result().message
+    until(lambda: len(people[-1].poses) == 41 and
+          isclose(snapshots["path/B2"].poses[12*STEPS+4].pose.position.y, 95.9),
+          "updated path and 41st shopper")
+    assert len(snapshots["path/B2"].poses) == len(rice)
+    repeated = crossing.call_async(SetBool.Request(data=False))
+    until(repeated.done, "duplicate request")
+    assert not repeated.result().success
     until(lambda: any(p.poses[1].position.y < 93.5 and 10 < p.poses[1].position.x < 15
                       for p in positions), "B2 steering around the shopper")
+    until(lambda: any(isclose(p.poses[1].position.y, 95.9) for p in positions),
+          "B2 steering around the new shopper")
     assert any(p.header.stamp == q.header.stamp for p in positions for q in people)
 
     settings = listener.create_client(SetParameters, "/parcelworks/set_parameters")
@@ -79,6 +94,7 @@ def main():
     assert snapshots["path/B2"].poses[9*STEPS+STEPS//2].pose.position.y == 94.5
     configure("pedestrians", True)
     check(False, (28, 38, 65))
+    until(lambda: len(people[-1].poses) == 40, "original crowd restored")
     for service, kind, request in [
         ("close_walkway", SetBool, SetBool.Request(data=True)), ("reset", Trigger, Trigger.Request())
     ]:

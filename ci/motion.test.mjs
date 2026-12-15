@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { basket, planFor, stage, clock, money } from "../docs/orders.mjs";
-import { sample, world, project, passing } from "../docs/motion.mjs";
-import { people, pedestrian, lanesFor, traffic, trafficLight } from "../docs/street.mjs";
+import { sample, world, project, passing, withCrossing } from "../docs/motion.mjs";
+import { people, pedestrian, extraShopper, lanesFor, traffic, trafficLight } from "../docs/street.mjs";
 
 const html = readFileSync(new URL("../docs/index.html", import.meta.url), "utf8");
 const geo=JSON.parse(html.match(/<script type="application\/json" id="geometry">(.*)<\/script>/)[1]);
@@ -98,6 +98,14 @@ test("Routes remain outside mapped buildings and finish at the selected frontage
     const {x,z}=pedestrian(person,person.mid-person.span/2+i/(2*person.speed));
     for(const b of blocks)assert.ok(clearance([x,z],b.p)>.2,'Walker '+person.id+' near '+b.id);
   }
+  for(const run of runs)for(const event of Object.values(run.crossings)){
+    const w=extraShopper(event);
+    for(let i=-20;i<=20;i++){
+      const {x,z}=pedestrian(w,w.mid+i/8);
+      for(const b of blocks)assert.ok(clearance([x,z],b.p)>.2,'Extra shopper near '+b.id);
+    }
+    for(const p of event.frames)points.set(p.join(','),p);
+  }
   for(const point of points.values())for(const b of blocks)
     assert.ok(clearance(point,b.p)>.72,'Footprint '+b.id+' at '+point);
 });
@@ -176,4 +184,31 @@ test("Cars and buses clear the junction on separate phases with room to queue",(
     assert.ok(axes.size<=1);
   }
   assert.equal(crossings.size,8);
+});
+
+test("All 108 crossing choices avoid the new shopper without changing the original order",()=>{
+  for(const run of runs){
+    const trip=run.trips.find(r=>r.name===run.service);
+    const original={run,trip,end:trip.path.length-1};
+    for(const side of ["left","right"]){
+      const {run:variant,trip:changed,end}=withCrossing(original,side);
+      const {start,offset}=variant.crossing;
+      const walker=extraShopper(variant.crossing);
+      assert.equal(end,original.end);
+      assert.equal(changed.frames.length,trip.frames.length);
+      assert.equal(Math.sign(offset),side==="left"?-1:1);
+      assert.equal(trip.passes[start],undefined);
+      assert.deepEqual(changed.frames.slice(0,start*8+1),trip.frames.slice(0,start*8+1));
+      assert.deepEqual(changed.frames.slice((start+3)*8),trip.frames.slice((start+3)*8));
+      const atCrossing=sample(trip,walker.mid);
+      assert.ok(Math.hypot(atCrossing.x-walker.x,atCrossing.z+51)<1.38);
+      for(let i=-48;i<=48;i++){
+        const t=walker.mid+i/16,person=pedestrian(walker,t);
+        for(const robot of variant.trips){
+          const p=sample(robot,t);
+          assert.ok(Math.hypot(p.x-person.x,p.z-person.z)>=1.38);
+        }
+      }
+    }
+  }
 });

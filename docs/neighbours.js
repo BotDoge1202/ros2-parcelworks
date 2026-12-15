@@ -1,5 +1,5 @@
 import * as T from './vendor/three.module.min.js';
-import {people,pedestrian,lanesFor,traffic,trafficLight} from './street.mjs?v=61';
+import {people,pedestrian,lanesFor,traffic,trafficLight} from './street.mjs?v=71';
 
 const PI=Math.PI, tau=2*PI;
 const ink=0x183141, cream=0xfff7e6;
@@ -46,7 +46,7 @@ export function neighbourhood(scene,geo,panel){
   }
   function walker(w,t){
     const p=pedestrian(w,t),i=w.id;
-    const top=shirts[i%shirts.length],tone=skin[i%skin.length];
+    const top=w.once?0xffb01f:shirts[i%shirts.length],tone=skin[i%skin.length];
     const bottom=[0x354259,0x36607a,0x423b3a,0x8e755a][i%4];
     const hair=[0x30251d,0x47302a,0x201c1b,0x665346,0xc4bca8][i%5];
     const scale=.91+(i*7%11)*.013;
@@ -62,7 +62,7 @@ export function neighbourhood(scene,geo,panel){
     oval(0,1.67+bob,-.004,.343,.277,.34,hair);
     oval(.068,1.73+bob,.114,.21,.102,.14,hair,0,0,-.2);
     if(i%3===1)oval(0,1.43+bob,-.117,.19,.39,.14,hair,-.25);
-    if(i%6===0){
+    if(w.once||i%6===0){
       oval(0,1.743+bob,.02,.37,.18,.366,top);
       oval(0,1.71+bob,.209,.31,.035,.25,top);
     }
@@ -85,7 +85,7 @@ export function neighbourhood(scene,geo,panel){
       limb(arm,1.305+bob,0,1.054+bob,hand*.63,.148,top);
       limb(arm,1.055+bob,hand*.63,.826+bob,.067+hand,.093,tone);
       oval(arm,.804+bob,.074+hand,.096,.127,.097,tone);
-      if(i%3===0 && side>0){
+      if((w.once||i%3===0) && side>0){
         box(.302,.546+bob,.067+hand,.145,.354,.323,0xeec38f);
         for(const edge of [-1,1])box(.293,.751+bob,.067+hand+edge*.09,.021,.143,.024,0x935e3a);
         oval(.31,.74+bob,hand,.107,.16,.15,0x528141);
@@ -148,9 +148,10 @@ export function neighbourhood(scene,geo,panel){
       });
     }
   }
-  return t=>{
+  return (t,extra)=>{
     for(const g of groups)g.count=0;
     for(const w of people)walker(w,t);
+    if(extra)walker(extra,t);
     for(const car of traffic(lanes,t))vehicle(car);
     signals(t);
     for(const g of groups){

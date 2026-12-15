@@ -132,3 +132,18 @@ body:has(.expanded){overflow:hidden}
 @media(max-width:460px){.cam button{padding:5px;min-height:34px;font-size:11px}.cam .row{gap:3px}#expand{padding:3px;font-size:18px}}
 #givingWay.passing{background:#d1fff3;color:#074940}
 #givingWay.passing:before{content:"↷";color:#087464;font-size:17px;vertical-align:middle}
+#challenge{background:#eff8f4;border-top:1px solid #d6eae0;padding:10px 13px;color:#145242;gap:6px}
+#challenge strong,#challenge span{display:block;font-size:14px}
+#challenge span{font-size:12px;color:#496d61}
+#challenge .row{gap:6px}
+#challenge button{font-size:13px;border-color:#b6d9ca;padding:6px 10px;min-height:36px;white-space:nowrap}
+#challenge button[aria-pressed=true]{color:white;border-color:var(--green)}
+#challenge button:disabled{opacity:.72}
+@media(max-width:520px){#challenge{padding:8px}#challenge svg{display:none}#challenge button{font-size:12px;padding:5px 7px}#challenge strong{font-size:13px}#challenge span{font-size:11px}}
+@media(max-width:365px){#challenge{flex-wrap:wrap}#challenge .row{gap:4px}}
+.closeup #deliveryLayer>polyline{stroke-width:1.5}
+.closeup #deliveryLayer>polyline:first-child{stroke-width:2.1}
+.closeup #deliveryLayer>g:not([id]){display:none}
+.closeup #walkers circle{r:.68;stroke-width:.18}
+.closeup #extraDot{r:1;stroke-width:.3}
+.stage>svg.closeup{cursor:default!important;touch-action:pan-y!important}
