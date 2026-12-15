@@ -1,5 +1,6 @@
 """Publish the planned fleet as standard ROS 2 messages for RViz or clients."""
 from math import atan2, cos, sin
+from secrets import randbelow
 
 import rclpy
 from geometry_msgs.msg import Pose, PoseArray, PoseStamped
@@ -9,9 +10,9 @@ from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile
 from std_srvs.srv import SetBool, Trigger
 
-from .demo import CLASSES, LOBBIES, METRES, ROBOTS, SLOTS, clock, scenario
-from .planner import score
-from .avoidance import STEPS, crowd_at, market_crossing, ros_xy, trajectories
+from .demo import CLASSES, LOBBIES, METRES, ROBOTS, SLOTS, scenario
+from .avoidance import ros_xy, world
+from .live import STEPS, Controller, Crowd, approach
 from .pedestrians import PEOPLE
 
 
@@ -20,15 +21,6 @@ def pose(point, angle=0.0):
     p.position.x, p.position.y = ros_xy(point)
     p.orientation.z, p.orientation.w = sin(angle / 2), cos(angle / 2)
     return p
-
-
-def route_poses(frames):
-    angle = 0.0
-    for i, point in enumerate(frames):
-        a, b = frames[max(i-1, 0)], frames[min(i+1, len(frames)-1)]
-        if a != b:
-            angle = atan2(a[1]-b[1], b[0]-a[0])
-        yield pose(point, angle)
 
 
 class Fleet(Node):
@@ -47,11 +39,12 @@ class Fleet(Node):
         self.declare_parameter("lobby", "66")
         self.declare_parameter("service", "B2")
         self.declare_parameter("pedestrians", True)
+        self.declare_parameter("seed", 0)
         self.add_on_set_parameters_callback(self.validate)
         self.add_post_set_parameters_callback(self.replan)
         self.closed = False
         self.restart(False)
-        self.create_timer(0.16 / STEPS, self.advance)
+        self.create_timer(0.24 / STEPS, self.advance)
 
     def validate(self, parameters):
         for p in parameters:
@@ -64,18 +57,23 @@ class Fleet(Node):
         return SetParametersResult(successful=True)
 
     def replan(self, parameters):
-        if any(p.name in ("meet_minutes", "lobby", "service", "pedestrians") for p in parameters):
+        if any(p.name in ("meet_minutes", "lobby", "service", "pedestrians", "seed") for p in parameters):
             self.restart(self.closed)
 
     def restart(self, closed):
         floor, trips = scenario(closed, self.get_parameter("meet_minutes").value,
                                 self.get_parameter("lobby").value, self.get_parameter("service").value)
-        self.people = PEOPLE if self.get_parameter("pedestrians").value else ()
-        motions = trajectories(trips, self.people)
-        self.closed, self.frame = closed, 0
-        self.finish, total = score([m.trip for m in motions])
-        self.motions = motions
-        self.routes = {}
+        self.closed = closed
+        self.trips = trips
+        self.selected = next(i for i, t in enumerate(trips)
+                             if t.robot.name == self.get_parameter("service").value)
+        self.seed = self.get_parameter("seed").value or randbelow(2147483646)
+        lines = PEOPLE if self.get_parameter("pedestrians").value else ()
+        self.crowd = Crowd(lines, self.seed)
+        self.control = Controller([[world(p) for p in t.path] for t in trips])
+        self.headings = [0.0 for _ in trips]
+        self.crossing = 0
+        self.passed_market = False
         grid = OccupancyGrid()
         grid.header.frame_id = "map"
         grid.header.stamp = self.get_clock().now().to_msg()
@@ -86,43 +84,19 @@ class Fleet(Node):
         grid.data = [0 if floor.free((x, y)) else 100
                      for y in range(floor.height) for x in range(floor.width)]
         self.grid_pub.publish(grid)
-        for motion in motions:
-            trip = motion.trip
-            self.publish_route(motion, grid.header)
-            self.get_logger().info(f"{trip.robot.name} -> Blk {LOBBIES[trip.order.drop]} "
-                                   f"at {clock(trip.duration)} for {trip.order.name}, "
-                                   f"passes={len(motion.passes)} waits={len(motion.waits)}")
-        self.advance()
-        return f"walkway_closed={closed} makespan={self.finish} total={total}"
-
-    def publish_route(self, motion, header):
-        name = motion.trip.robot.name
-        route = list(route_poses(motion.frames))
-        path = Path(header=header)
-        path.poses = [PoseStamped(header=header, pose=p) for p in route]
-        self.paths[name].publish(path)
-        self.routes[name] = route
+        self.publish(grid.header)
+        result = f"walkway_closed={closed} seed={self.seed}"
+        self.get_logger().info(result)
+        return result
 
     def add_crossing(self, request, response):
-        if not self.people or len(self.people) != len(PEOPLE):
-            response.message = "Enable pedestrians and request only one crossing per run"
+        if not self.crowd.walkers or self.passed_market or self.crossing:
+            response.message = "No crossing available. Enable pedestrians and request before the market."
             response.success = False
             return response
-        name = self.get_parameter("service").value
-        try:
-            motion, shopper, start = market_crossing(
-                self.motions, name, self.people, request.data, self.frame)
-        except ValueError as error:
-            response.success, response.message = False, str(error)
-            return response
-        header = Path().header
-        header.frame_id = "map"
-        header.stamp = self.get_clock().now().to_msg()
-        self.publish_route(motion, header)
-        self.people = (*self.people, shopper)
-        self.motions = [motion if m.trip.robot.name == name else m for m in self.motions]
+        self.crossing = 1 if request.data else -1
         response.success = True
-        response.message = f"{name} adjusted at frame {self.frame}, pass at {clock(start)}"
+        response.message = "Shopper requested. Steering will depend on observed traffic."
         return response
 
     def change(self, request, response):
@@ -135,15 +109,44 @@ class Fleet(Node):
         response.success = True
         return response
 
+    def publish(self, header):
+        people = [pose((w.x, w.z), atan2(-w.az*w.sign, w.ax*w.sign))
+                  for w in self.crowd.walkers]
+        self.walkers.publish(PoseArray(header=header, poses=people))
+        positions = []
+        for i, bot in enumerate(self.control.bots):
+            positions.append(pose(bot.pos, self.headings[i]))
+            # A rolling local path, never a promise about the rest of the trip.
+            points = [bot.pos] + bot.intent[2:]
+            route = Path(header=header)
+            angle = self.headings[i]
+            for j, point in enumerate(points):
+                if j+1 < len(points):
+                    nxt = points[j+1]
+                    angle = atan2(point[1]-nxt[1], nxt[0]-point[0])
+                route.poses.append(PoseStamped(header=header, pose=pose(point, angle)))
+            self.paths[self.trips[i].robot.name].publish(route)
+        self.poses.publish(PoseArray(header=header, poses=positions))
+
     def advance(self):
-        positions = PoseArray()
-        positions.header.frame_id = "map"
-        positions.header.stamp = self.get_clock().now().to_msg()
-        positions.poses = [route[min(self.frame, len(route)-1)] for route in self.routes.values()]
-        walkers = crowd_at(self.frame / STEPS, self.people)
-        self.walkers.publish(PoseArray(header=positions.header, poses=[pose(p) for p in walkers]))
-        self.poses.publish(positions)
-        self.frame = min(self.frame + 1, self.finish * STEPS)
+        bots = self.control.bots
+        if not self.passed_market and approach(bots[self.selected]):
+            self.passed_market = True
+            if self.crossing:
+                self.crowd.cross(-40.5, self.crossing)
+        previous = [b.pos for b in bots]
+        # Sense, decide, then advance both systems one substep. Random turns
+        # are sampled after steering, so the controller cannot see them early.
+        self.control.step(self.crowd.observations())
+        self.crowd.step()
+        for i, bot in enumerate(bots):
+            x, z = previous[i]
+            if previous[i] != bot.pos:
+                self.headings[i] = atan2(z-bot.pos[1], bot.pos[0]-x)
+        header = PoseArray().header
+        header.frame_id = "map"
+        header.stamp = self.get_clock().now().to_msg()
+        self.publish(header)
 
 
 def main():

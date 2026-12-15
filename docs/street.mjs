@@ -1,37 +1,5 @@
-// All motion uses the same fractional replay tick. +z is down Geylang Bahru.
-import {walks} from './walks.mjs?v=7';
+// Signal phases and road traffic use the simulation clock.
 const mod=(x,n)=>((x%n)+n)%n;
-const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
-const smooth=x=>x*x*(3-2*x);
-
-// The ROS 2 package supplies the tracks and first midpoint times.
-export const people=walks.map(([x,z,u,v,mid,speed],id)=>{
-  const length=Math.hypot(u-x,v-z);
-  return {x,z,u,v,id,mid,speed,length,span:length/speed,yaw:Math.atan2(u-x,v-z)};
-});
-
-// The extra shopper makes one crossing and stops at the far kerb.
-export function extraShopper(crossing){
-  const {x,mid,direction,speed,half_time}=crossing.walker;
-  const distance=half_time*speed*direction;
-  return {x,u:x,z:-51-distance,v:-51+distance,mid,speed,id:people.length,
-    span:2*half_time,yaw:direction>0?0:Math.PI,once:true};
-}
-
-export function pedestrian(w,t){
-  if(w.once)t=clamp(t,w.mid-w.span/2,w.mid+w.span/2);
-  const pass=w.span+2.4;
-  const phase=mod(t-w.mid+w.span/2,pass*2);
-  const back=phase>=pass;
-  const time=back?phase-pass:phase;
-  const f=Math.min(time/w.span,1);
-  const amount=back?1-f:f;
-  const turn=smooth(clamp((time-w.span-.6)/1.2,0,1));
-  return {x:w.x+(w.u-w.x)*amount,z:w.z+(w.v-w.z)*amount,
-    angle:w.yaw+Math.PI*(Number(back)+turn),
-    stride:Math.min(time,w.span)*w.speed,
-    walking:clamp(Math.min(time,w.span-time)*4,0,1)};
-}
 
 // Left-hand traffic. Join the two carriageways of each mapped road by
 // longitudinal coordinate, including short segments inside the intersection.

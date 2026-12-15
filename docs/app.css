@@ -147,3 +147,6 @@ body:has(.expanded){overflow:hidden}
 .closeup #walkers circle{r:.68;stroke-width:.18}
 .closeup #extraDot{r:1;stroke-width:.3}
 .stage>svg.closeup{cursor:default!important;touch-action:pan-y!important}
+#activity{position:absolute;top:10px;left:50%;transform:translateX(-50%);font-size:12px;color:#effff7;background:#0c3432de;box-shadow:0 2px 9px #15281920;border-radius:16px;padding:6px 10px;white-space:nowrap;pointer-events:none;font-weight:650}
+#activity:before{content:"";display:inline-block;background:#6bf3b1;width:7px;height:7px;border-radius:50%;margin-right:6px}
+@media(max-width:1170px){#activity{top:45px;font-size:11px;padding:4px 8px}}

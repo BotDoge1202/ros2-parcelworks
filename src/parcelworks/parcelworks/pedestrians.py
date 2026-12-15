@@ -1,26 +1,14 @@
-"""Deterministic walking tracks in estate metres and dispatch ticks."""
-from dataclasses import dataclass
-from math import hypot
+"""Footway bounds and nominal speeds for the stochastic crowd."""
+from typing import NamedTuple
 
 
-@dataclass(frozen=True)
-class Walk:
+class Walk(NamedTuple):
     x: float
     z: float
     u: float
     v: float
     mid: float
     speed: float
-
-    def position(self, tick):
-        """Walk back and forth with a pause to turn at each endpoint."""
-        span = hypot(self.u - self.x, self.v - self.z) / self.speed
-        leg = span + 2.4
-        phase = (tick - self.mid + span / 2) % (2 * leg)
-        fraction = min((phase % leg) / span, 1)
-        if phase >= leg:
-            fraction = 1 - fraction
-        return self.x + (self.u - self.x) * fraction, self.z + (self.v - self.z) * fraction
 
 
 # Start, end, first midpoint time, metres per tick. Crossings lie between
@@ -68,17 +56,3 @@ PEOPLE = (
     Walk(-43, -8.15, -59, -8.15, 7, 1.13),
     Walk(24, -51, 47, -51, 9, 0.89),
 )
-
-
-@dataclass(frozen=True)
-class Crossing:
-    """One shopper crossing the open market approach, then waiting on the far side."""
-    x: float
-    mid: float
-    direction: int
-    speed: float = 1.35
-    half_time: float = 2.5
-
-    def position(self, tick):
-        elapsed = min(self.half_time, max(-self.half_time, tick - self.mid))
-        return self.x, -51 + self.direction * self.speed * elapsed

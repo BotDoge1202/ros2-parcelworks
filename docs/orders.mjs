@@ -1,3 +1,4 @@
+import {dispatch} from './dispatch.mjs?v=8';
 export const products = [
   ['Jasmine rice','5 kg bag',1280,5000,'Pantry','rice'],
   ['Kaya toast set','Kopi & two eggs',420,650,'Hawker','toast'],
@@ -27,18 +28,22 @@ export function basket(cart) {
   const fee=count?149:0;
   return {grams,subtotal,count,service,fee,total:subtotal+fee,issue,rows};
 }
-export function planFor(runs,order){
+export function planFor(order){
   const bag=basket(order.cart);
   if(!bag.count||bag.issue)throw Error('Invalid basket');
-  const run=runs.find(r=>r.service===bag.service && r.lobby===order.lobby &&
-    r.closed===order.closed && r.slot===order.slot);
-  if(!run)throw Error('No matching delivery');
+  if(!['66','68','71'].includes(order.lobby)||![0,10,15].includes(order.slot))throw Error('Invalid drop');
+  const run=dispatch({...order,service:bag.service});
   const trip=run.trips.find(t=>t.name===bag.service);
   return {bag,run,trip,end:trip.path.length-1};
 }
 export function stage(trip,t){
-  const left=trip.path.length-1-t;
-  return left<=0?4:left<=4?3:t>=trip.pickup?2:t>trip.hold?1:0;
+  const progress=trip.progress??t;
+  const left=trip.path.length-1-progress;
+  return left<=0?4:left<=4?3:progress>=trip.pickup?2:progress>trip.hold?1:0;
 }
 export const money=cents=>'S$'+(cents/100).toFixed(2);
-export const clock=t=>'6:'+Math.floor(30+t/6)+(t%6?':'+(t%6)*10:'')+' pm';
+export function clock(t){
+  const secs=30*60+Math.floor(t)*10;
+  return (6+Math.floor(secs/3600))+':'+String(Math.floor(secs/60)%60).padStart(2,'0')+
+    (secs%60?':'+secs%60:'')+' pm';
+}

@@ -1,5 +1,6 @@
 import * as T from './vendor/three.module.min.js';
-import {people,pedestrian,lanesFor,traffic,trafficLight} from './street.mjs?v=71';
+import {lanesFor,traffic,trafficLight} from './street.mjs?v=8';
+import {walkerPose} from './motion.mjs?v=8';
 
 const PI=Math.PI, tau=2*PI;
 const ink=0x183141, cream=0xfff7e6;
@@ -45,7 +46,7 @@ export function neighbourhood(scene,geo,panel){
     oval(x,(y+ey)/2,(z+ez)/2,r,Math.hypot(dy,dz)+.073,r,c,Math.atan2(dz,dy));
   }
   function walker(w,t){
-    const p=pedestrian(w,t),i=w.id;
+    const p=walkerPose(w,t),i=w.id;
     const top=w.once?0xffb01f:shirts[i%shirts.length],tone=skin[i%skin.length];
     const bottom=[0x354259,0x36607a,0x423b3a,0x8e755a][i%4];
     const hair=[0x30251d,0x47302a,0x201c1b,0x665346,0xc4bca8][i%5];
@@ -148,10 +149,9 @@ export function neighbourhood(scene,geo,panel){
       });
     }
   }
-  return (t,extra)=>{
+  return (t,run)=>{
     for(const g of groups)g.count=0;
-    for(const w of people)walker(w,t);
-    if(extra)walker(extra,t);
+    for(const w of run.walkers)walker(w,run.fraction);
     for(const car of traffic(lanes,t))vehicle(car);
     signals(t);
     for(const g of groups){

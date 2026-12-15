@@ -1,54 +1,52 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { basket, planFor, stage, clock, money } from "../docs/orders.mjs";
-import { sample, world, project, passing, withCrossing } from "../docs/motion.mjs";
-import { people, pedestrian, extraShopper, lanesFor, traffic, trafficLight } from "../docs/street.mjs";
+import { basket, planFor, stage, money } from "../docs/orders.mjs";
+import { execFileSync } from "node:child_process";
+import { scenarioFor, step, advance, world, project, sample } from "../docs/motion.mjs";
+import { lanesFor, traffic, trafficLight } from "../docs/street.mjs";
+import { walks } from "../docs/walks.mjs";
 
 const html = readFileSync(new URL("../docs/index.html", import.meta.url), "utf8");
 const geo=JSON.parse(html.match(/<script type="application\/json" id="geometry">(.*)<\/script>/)[1]);
-const runs = JSON.parse(html.match(/<script id="plans" type="application\/json">(.*)<\/script>/)[1]);
-assert.equal(runs.length, 54);
 
-for (const run of runs) {
-  test("3D follows planner, walkway closed=" + run.closed + " slot=" + run.slot + " Blk " + run.lobby + " " + run.service, () => {
-    const lobby = { "66": [-39,-12], "68": [12,-51], "71": [-9,39] };
-    const selected = run.trips.find(t=>t.name===run.service);
-    assert.equal(selected.lobby,run.lobby);
-    assert.deepEqual(selected.path[selected.pickup],[11,31]);
-    assert.ok(selected.path.length-1 >= run.slot*6);
-    for (const trip of run.trips) {
-      const last = trip.path.length - 1;
-      let distance = 0;
-      for (let step = 0; step <= run.end * 8; step++) {
-        const t = step / 8, i = Math.min(last, Math.floor(t));
-        const [x,z] = world(trip.path[i]);
-        const [nextX,nextZ] = world(trip.path[Math.min(last,i+1)]);
-        const p = sample(trip,t);
-        assert.ok(Number.isFinite(p.angle));
-        assert.equal(p.loaded, t>=trip.pickup && t<last);
-        assert.ok(p.distance >= distance);
-        distance = p.distance;
-        const lateral = passing(trip,t);
-        if(lateral){
-          const [along,cross]=x===nextX?[p.z-z,p.x-x]:[p.x-x,p.z-z];
-          assert.ok(along*(x===nextX?nextZ-z:nextX-x)>=0 && Math.abs(along)<=3);
-          assert.ok(cross*lateral>=0 && Math.abs(cross)<=1.401);
-          assert.ok(geo.bays.some(([a,b,u,v,sides])=>x>=a && x<=u && z>=b && z<=v &&
-            sides.includes(Math.sign(lateral))));
-        }else{
-          assert.ok((p.x-x)*(p.x-nextX)<=0 && (p.z-z)*(p.z-nextZ)<=0);
-          if (Number.isInteger(t)) assert.deepEqual([p.x,p.z], [x,z]);
-        }
-        if (t>=last) assert.deepEqual([p.x,p.z],lobby[trip.lobby]);
-        if (t<=trip.hold) assert.equal(distance,0);
-        if (run.closed) assert.ok(p.x!==-27 || Math.abs(p.z+27)>=3);
-        const [east,south]=project(p.x,p.z);
-        assert.ok(east>0 && east<768 && south>0 && south<528);
-      }
+const orders=[];
+for(const closed of [false,true])for(const lobby of ["66","68","71"])
+  for(const slot of [0,10,15])for(const cart of [{rice:1},{rice:2},{milk:1}])
+    orders.push({closed,lobby,slot,cart});
+
+test("On-demand dispatch matches Python across all 54 orders and steering agrees frame by frame",()=>{
+  assert.ok(!html.includes('id="plans"'));
+  const expected=JSON.parse(execFileSync(process.platform==="win32"?"python":"python3",["-B","-c",`
+import json
+from itertools import product
+from parcelworks.demo import scenario
+from parcelworks.avoidance import world
+from parcelworks.live import Controller, Crowd
+from parcelworks.pedestrians import PEOPLE
+orders = product((False,True), ("66","68","71"), (0,10,15), ("A1","B2","C3"))
+plans = [[t.path for t in scenario(c,s,l,r)[1]] for c,l,s,r in orders]
+crowd = Crowd(PEOPLE, 77)
+control = Controller([[world(p) for p in path] for path in plans[1]])
+frames = []
+for _ in range(400):
+    control.step(crowd.observations())
+    crowd.step()
+    frames.append([sum(w.turns for w in crowd.walkers), [[*b.pos, b.state] for b in control.bots]])
+print(json.dumps([plans,frames]))
+`],{cwd:new URL("../src/parcelworks/",import.meta.url),encoding:"utf8"}));
+  assert.deepEqual(orders.map(o=>planFor(o).run.trips.map(t=>t.path)),expected[0]);
+  const v=scenarioFor({...orders[1],seed:77});
+  for(const [turns,bots] of expected[1]){
+    step(v);
+    assert.equal(v.run.turns,turns);
+    for(const [i,[x,z,state]] of bots.entries()){
+      const b=v.run.control.bots[i];
+      assert.ok(Math.hypot(x-b.pos[0],z-b.pos[1])<1e-8);
+      assert.equal(b.state,state);
     }
-  });
-}
+  }
+});
 
 test("Checkout validates contents and charges delivery once", () => {
   assert.equal(basket({}).total, 0);
@@ -58,22 +56,29 @@ test("Checkout validates contents and charges delivery once", () => {
   assert.equal(basket({milk:1}).service, "C3");
   assert.throws(()=>basket({milk:-1}));
   for (const cart of [{}, {milk:1,kopi:1}, {rice:2,milk:1}, {rice:4}])
-    assert.throws(()=>planFor(runs, {cart}), /Invalid basket/);
+    assert.throws(()=>planFor({cart}), /Invalid basket/);
 });
 
-test("Every checkout selects its own route and advances to collection", () => {
-  const carts={A1:{toast:1}, B2:{rice:2}, C3:{tofu:1}};
-  for (const run of runs) {
-    const result=planFor(runs,{...run,cart:carts[run.service]});
-    assert.equal(result.run, run);
-    assert.equal(stage(result.trip,result.end),4);
-    assert.equal(stage(result.trip,result.end-1),3);
-    assert.equal(stage(result.trip,result.trip.pickup),2);
-  }
+test("Movement history grows on demand and reload restores the same encounter",()=>{
+  const order={...orders[1],seed:1};
+  const view=scenarioFor(order,"left");
+  assert.equal(view.trip.frames.length,1);
+  advance(view,10);
+  const history=view.trip.frames.slice();
+  advance(view,14);
+  assert.deepEqual(view.trip.frames.slice(0,history.length),history);
+  const restored=scenarioFor(order,"left");
+  advance(restored,14);
+  assert.deepEqual(view.trip.frames,restored.trip.frames);
+  assert.equal(view.run.walkers.length,41);
+  assert.ok(view.end>planFor(order).end);
+  assert.equal(sample(view.trip,12).z,-52.4);
+  const other=scenarioFor({...order,seed:2},"left");
+  advance(other,14);
+  assert.notDeepEqual(other.run.walkers,view.run.walkers);
 });
 
-test("Routes remain outside mapped buildings and finish at the selected frontage",()=>{
-
+test("Live navigation clears mapped buildings, walkers and robots for 162 deliveries",()=>{
   const blocks=geo.features.filter(f=>f.kind==='block' && !f.shelter);
   const clearance=([x,z],poly)=>{
     let inside=false, nearest=Infinity;
@@ -85,80 +90,51 @@ test("Routes remain outside mapped buildings and finish at the selected frontage
     }
     return inside ? -nearest : nearest;
   };
-  const points=new Map();
-  for(const run of runs)for(const t of run.trips){
-    const block=blocks.find(b=>b.number===t.lobby);
-    assert.ok(clearance(world(t.path.at(-1)),block.p)<6);
-    for(let i=0;i<t.path.length-1;i++)for(let j=0;j<6;j++){
-      const {x,z}=sample(t,i+j/6);
-      points.set(x+','+z,[x,z]);
-    }
-  }
-  for(const person of people)for(let i=0;i<=person.length*2;i++){
-    const {x,z}=pedestrian(person,person.mid-person.span/2+i/(2*person.speed));
-    for(const b of blocks)assert.ok(clearance([x,z],b.p)>.2,'Walker '+person.id+' near '+b.id);
-  }
-  for(const run of runs)for(const event of Object.values(run.crossings)){
-    const w=extraShopper(event);
-    for(let i=-20;i<=20;i++){
-      const {x,z}=pedestrian(w,w.mid+i/8);
-      for(const b of blocks)assert.ok(clearance([x,z],b.p)>.2,'Extra shopper near '+b.id);
-    }
-    for(const p of event.frames)points.set(p.join(','),p);
-  }
-  for(const point of points.values())for(const b of blocks)
-    assert.ok(clearance(point,b.p)>.72,'Footprint '+b.id+' at '+point);
-});
-
-test("The browser replays ROS substeps with space for walkers and other robots",()=>{
-  let passes=0,yields=0,queues=0;
-  for(const run of runs){
-    for(const trip of run.trips){
-      const last=trip.path.length-1;
-      assert.equal(trip.frames.length,last*trip.steps+1);
-      assert.deepEqual(trip.frames[trip.pickup*trip.steps],[-27,-51]);
-      const length=sample(trip,last).distance-sample(trip,trip.pickup).distance;
-      assert.ok(Math.abs(length-trip.metres)<=.051);
-      for(const [tick,reason] of Object.entries(trip.waits)){
-        assert.deepEqual(trip.path[tick],trip.path[+tick+1]);
-        if(reason==="pedestrian")yields++;
-        else if(reason==="queue")queues++;
+  const points=new Map(), states=new Set();
+  let seed=1090;
+  for(const order of orders)for(const side of ["left","right",null]){
+    const v=scenarioFor({...order,seed:seed++},side);
+    const {trip,run}=v;
+    assert.equal(trip.lobby,order.lobby);
+    assert.deepEqual(trip.path[trip.pickup],[11,31]);
+    const bots=run.control.bots;
+    for(let frame=0;frame<1600;frame++){
+      step(v);
+      for(const b of bots){
+        const [x,z]=b.pos;
+        points.set(x+","+z,b.pos);
+        states.add(b.state);
+        for(const h of run.walkers)assert.ok(Math.hypot(x-h.now.x,z-h.now.z)>=1.38);
+        for(const o of bots)if(o!==b)assert.ok(Math.hypot(x-o.pos[0],z-o.pos[1])>=1.95);
       }
-      for(const key of Object.keys(trip.passes)){
-        const t=Number(key);
-        const start=sample(trip,t),end=sample(trip,t+3);
-        assert.deepEqual([start.x,start.z],world(trip.path[t]));
-        assert.deepEqual([end.x,end.z],world(trip.path[t+3]));
-        assert.ok(end.distance-start.distance>9);
-        passes++;
-      }
+      if(bots.every(b=>b.done()))break;
     }
-    for(let step=0;step<=run.end*16;step++){
-      const t=step/16, walkers=people.map(w=>pedestrian(w,t));
-      const fleet=run.trips.map(trip=>sample(trip,t));
-      for(const bot of fleet){
-        for(const person of walkers)assert.ok(Math.hypot(bot.x-person.x,bot.z-person.z)>=1.38);
-        for(const other of fleet)if(bot!==other)
-          assert.ok(Math.hypot(bot.x-other.x,bot.z-other.z)>1.95);
-      }
+    assert.ok(run.turns>0);
+    assert.equal(run.walkers.length,side?41:40);
+    assert.ok(v.finished && v.end>=order.slot*6);
+    assert.equal(stage(trip,v.end),4);
+    for(const r of run.trips){
+      assert.ok(r.bot.done());
+      assert.deepEqual(r.bot.pos,world(r.path.at(-1)));
+      const block=blocks.find(b=>b.number===r.lobby);
+      assert.ok(clearance(r.bot.pos,block.p)<6);
+      const pickup=r.frames.find(f=>f.loaded);
+      assert.deepEqual([pickup.x,pickup.z],[-27,-51]);
+      assert.ok(Math.abs(r.bot.distance-pickup.distance-r.metres)<.051);
+      assert.ok(r.frames.every(p=>Number.isFinite(p.angle) && Math.abs(p.lateral)<=1.401));
     }
   }
-  assert.ok(passes>0 && yields>0 && queues>0);
-});
-
-test("B2 executes a pass on the way to the market and another while loaded",()=>{
-  const order={cart:{rice:2},lobby:'66',slot:0,closed:false};
-  const {end,trip}=planFor(runs,order);
-  assert.equal(clock(end),'6:36:20 pm');
-  assert.equal(clock(planFor(runs,{...order,closed:true}).end),'6:38:10 pm');
-  assert.equal(sample(trip,9.5).z,-49.6);
-  assert.equal(sample(trip,22.5).x,-25.6);
-  assert.ok(sample(trip,22.5).loaded);
-  assert.equal(sample(trip,27.5).x,-28.4);
-  assert.equal(trip.waits[32],'pedestrian');
-  assert.equal(sample(trip,32).distance,sample(trip,36).distance);
-  assert.ok(sample(trip,37).distance>sample(trip,36).distance);
-  assert.equal(stage(trip,end),4);
+  for(const label of ["pass","pedestrian","queue"])assert.ok(states.has(label));
+  for(const [x,z,a,b] of [...walks,[-40.5,-54.375,-40.5,-47.625]]){
+    const n=Math.ceil(Math.hypot(a-x,b-z)*2);
+    for(let i=0;i<=n;i++)for(const block of blocks)
+      assert.ok(clearance([x+(a-x)*i/n,z+(b-z)*i/n],block.p)>.2);
+  }
+  for(const point of points.values()){
+    const [east,south]=project(...point);
+    assert.ok(east>0 && east<768 && south>0 && south<528);
+    for(const b of blocks)assert.ok(clearance(point,b.p)>.72,'Footprint '+b.id+' at '+point);
+  }
 });
 
 test("Cars and buses clear the junction on separate phases with room to queue",()=>{
@@ -184,31 +160,4 @@ test("Cars and buses clear the junction on separate phases with room to queue",(
     assert.ok(axes.size<=1);
   }
   assert.equal(crossings.size,8);
-});
-
-test("All 108 crossing choices avoid the new shopper without changing the original order",()=>{
-  for(const run of runs){
-    const trip=run.trips.find(r=>r.name===run.service);
-    const original={run,trip,end:trip.path.length-1};
-    for(const side of ["left","right"]){
-      const {run:variant,trip:changed,end}=withCrossing(original,side);
-      const {start,offset}=variant.crossing;
-      const walker=extraShopper(variant.crossing);
-      assert.equal(end,original.end);
-      assert.equal(changed.frames.length,trip.frames.length);
-      assert.equal(Math.sign(offset),side==="left"?-1:1);
-      assert.equal(trip.passes[start],undefined);
-      assert.deepEqual(changed.frames.slice(0,start*8+1),trip.frames.slice(0,start*8+1));
-      assert.deepEqual(changed.frames.slice((start+3)*8),trip.frames.slice((start+3)*8));
-      const atCrossing=sample(trip,walker.mid);
-      assert.ok(Math.hypot(atCrossing.x-walker.x,atCrossing.z+51)<1.38);
-      for(let i=-48;i<=48;i++){
-        const t=walker.mid+i/16,person=pedestrian(walker,t);
-        for(const robot of variant.trips){
-          const p=sample(robot,t);
-          assert.ok(Math.hypot(p.x-person.x,p.z-person.z)>=1.38);
-        }
-      }
-    }
-  }
 });

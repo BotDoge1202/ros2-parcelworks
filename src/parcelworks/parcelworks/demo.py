@@ -22,6 +22,7 @@ LINKS = (
     ((-27, -51), (-27, 39)),
     ((-27, 39), (-9, 39)),
 )
+JOBS = ["B2", "A1", "C3"]
 SLOTS = (0, 10, 15)  # minutes from 18:30
 LOBBIES = {cell(-39, -12): "66", cell(12, -51): "68", cell(-9, 39): "71"}
 MARKET = cell(-27, -51)
@@ -38,7 +39,7 @@ def scenario(closed=False, meet_minutes=0, lobby="66", service="B2"):
         raise ValueError("Unknown market destination or service")
     # Rotate deliveries so the selected basket always goes to the chosen lobby.
     drops = list(LOBBIES)
-    jobs = ["B2", "A1", "C3"]
+    jobs = JOBS
     offset = list(LOBBIES.values()).index(lobby) - jobs.index(service)
     orders = tuple(
         Order(CLASSES[name][0], MARKET, drops[(i + offset) % 3],
@@ -65,7 +66,7 @@ def main():
     for closed in (False, True):
         for slot in SLOTS:
             _, trips = scenario(closed, slot)
-            print(f"Market path closed={closed}, ready +{slot} min, score={score(trips)}")
+            print(f"Global plan before crowd delays, market path closed={closed}, ready +{slot} min, score={score(trips)}")
             for t in trips:
                 print(f"  {t.robot.name} -> Blk {LOBBIES[t.order.drop]}, "
                       f"{t.order.name}, {clock(t.duration)}")

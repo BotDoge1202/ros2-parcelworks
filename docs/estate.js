@@ -1,8 +1,8 @@
 // Georeferenced district in local metres. Geometry © OpenStreetMap contributors, ODbL.
-import {neighbourhood} from './neighbours.js?v=71';
+import {neighbourhood} from './neighbours.js?v=8';
 import * as T from './vendor/three.module.min.js';
 import { RoundedBoxGeometry } from './vendor/RoundedBoxGeometry.js';
-import { sample, world, passing } from './motion.mjs?v=71';
+import { sample, world, passing } from './motion.mjs?v=8';
 
 const PI = Math.PI, TAU = 2*PI;
 const clamp = T.MathUtils.clamp;
@@ -479,16 +479,20 @@ export function mountEstate(canvas, initialRun, onLost, geo) {
   function trail(trip){
     let n=0;
     const transform=new T.Object3D();
-    // Lay the trail on the exported curve at regular distance intervals.
-    let next=.7;
-    for(let i=1;i<trip.frames.length;i++){
-      const p=sample(trip,i/trip.steps);
-      if(p.distance<next)continue;
-      next+=1.5;
-      transform.position.set(p.x,.055,p.z);
-      transform.rotation.y=p.angle;
-      transform.updateMatrix();
-      route.setMatrixAt(n++,transform.matrix);
+    // The immediate steering intent is revised on every observation.
+    const b=trip.bot;
+    const nextCell=b.index+(b.moving && run.control.frame%trip.steps ? 2 : 1);
+    const points=[b.pos,...b.intent.slice(2),...trip.path.slice(nextCell).map(world)];
+    let next=.55;
+    for(let i=1;i<points.length;i++){
+      const [x,z]=points[i-1],[u,v]=points[i],d=Math.hypot(u-x,v-z);
+      while(next<d){
+        transform.position.set(x+(u-x)*next/d,.055,z+(v-z)*next/d);
+        transform.rotation.y=Math.atan2(u-x,v-z);
+        transform.updateMatrix();route.setMatrixAt(n++,transform.matrix);
+        next+=1.5;
+      }
+      next-=d;
     }
     route.count=n;route.instanceMatrix.needsUpdate=true;
     routeMat.color.set(trip.color);
@@ -496,9 +500,11 @@ export function mountEstate(canvas, initialRun, onLost, geo) {
   function render(){
     if(!enabled || !canvas.clientWidth)return;
     const selected=run.trips.find(trip=>trip.name===active);
-    if(trailKey!==selected){trail(selected);trailKey=selected}
+    if(trailKey!==selected || route.userData.frame!==run.control.frame){
+      trail(selected);trailKey=selected;route.userData.frame=run.control.frame;
+    }
     gate.visible=run.closed;
-    animateStreet(t,run.extra);
+    animateStreet(t,run);
     let target;
     run.trips.forEach((trip,i)=>{
       const p=sample(trip,t);
@@ -511,7 +517,7 @@ export function mountEstate(canvas, initialRun, onLost, geo) {
     const {x,z,angle}=target;
     // Keep the camera looking down the path as the robot steers across it.
     const passingNow=passing(selected,t);
-    const i=Math.min(Math.floor(t),selected.path.length-2);
+    const i=Math.min(target.index,selected.path.length-2);
     const [ax,az]=world(selected.path[i]), [bx,bz]=world(selected.path[i+1]);
     const a=(passingNow?Math.atan2(bx-ax,bz-az):angle)+azimuth;
     // Orbit close to the robot at street height. The overhead view clears the roofs.
@@ -519,7 +525,7 @@ export function mountEstate(canvas, initialRun, onLost, geo) {
     routeMat.transparent=mode==='above';
     route.renderOrder=mode==='above'?4:0;
     labels.visible=mode==='above';
-    const yielding=selected.waits?.[Math.floor(t)]==='pedestrian';
+    const yielding=target.state==='pedestrian';
     locator.visible=labels.visible || (!!(yielding||passingNow) && mode==='street');
     scene.fog.density=labels.visible ? .0022 : .0056;
     locator.material.color.set(passingNow?0x10cda4:yielding?0xffb21c:selected.color);
