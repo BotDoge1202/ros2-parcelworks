@@ -531,15 +531,18 @@ export function mountEstate(canvas, initialRun, onLost, geo) {
     }else if(!selected.shop && x>=-27 && x<=9 && z>=-48.5 && z<=-44 && target.index<selected.pickup+14){
       // Film the entire transfer from the open side of the market aisle.
       const yaw=clamp(azimuth-.07,-.7,1.7);
-      camera.position.set(x-3.06*Math.cos(yaw),2.15+elevation*1.35,-47.49+.64*Math.sin(yaw));
-      camera.lookAt(x+.71,1.52,-44.25);
+      camera.position.set(x-3.06*Math.cos(yaw),2.15+elevation*1.35,z-2.49+.64*Math.sin(yaw));
+      camera.lookAt(x+.71,1.46,z+.75);
     }else if(selected.shop && z>=41 && x>=-15 && x<=-12){
-      const inbound=x< -13.5;
+      // Swing around the U-turn in the open space before the refrigerators.
+      const u=clamp((x+15)/3,0,1),turn=u*u*(3-2*u);
+      const bearing=.65+turn*(PI-.65);
       const yaw=clamp(azimuth-.07,-.85,.85);
       const clearSign=clamp((z-45.8)/1.4,0,1);
-      camera.position.set(x+(inbound?2.44:-1.87)+yaw,2.06+(.36+elevation)*clearSign,
-        z+(inbound?-3.22:3.22));
-      camera.lookAt(x+(inbound?-.61:0),1.35,z+(inbound?.51:-1.1));
+      const radius=4.04-.9*Math.sin(PI*turn);
+      camera.position.set(Math.min(-9.9,x+radius*Math.sin(bearing)+yaw),
+        2.06+(.36+elevation)*clearSign,Math.min(65.57,z-radius*Math.cos(bearing)));
+      camera.lookAt(x-.61*(1-turn),1.35,z+.51-1.61*turn);
     }else{
       // Keep the lens below the shelter roof and in front of nearby walls.
       const pitch=Math.min(.49,elevation);

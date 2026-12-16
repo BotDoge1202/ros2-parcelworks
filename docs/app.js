@@ -381,7 +381,7 @@ async function camera(next){
     if(loading)return;
     loading=true;$('followBtn').textContent='Loading…';
     try{
-      const {mountEstate}=await import('./estate.js?v=10');
+      const {mountEstate}=await import('./estate.js?v=11');
       if(!state.active || desired==='map')return;
       engine=mountEstate($('estate'),delivery.run,unavailable,JSON.parse($('geometry').textContent));
     }catch(error){console.error('Could not load estate',error);unavailable();return}
