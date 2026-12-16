@@ -309,3 +309,122 @@ def approach(bot):
     if bot.pos[0] < -50 or bot.pos[1] > -49 or bot.point(1)[0] <= bot.point(0)[0]:
         return False
     return bot.point(0)[0] < -42
+
+# Dedicated, one-way collection aisles in metres. Index order matches the
+# counter names in the storefront. Each stop reserves time for the transfer.
+MARKET_STOPS = [[-18, -45], [-12, -45], [-6, -45], [0, -45], [6, -45]]
+STORE_STOPS = [[-15, 48], [-15, 54], [-15, 60]]
+MARKET_ITEMS = [["rice"], ["toast", "kopi"], ["eggs", "kaya"], ["chicken"], ["milk", "tofu", "fish"]]
+STORE_ITEMS = [MARKET_ITEMS[0], MARKET_ITEMS[2], MARKET_ITEMS[4]]
+TRANSFER = 4
+
+
+def connect(path, end):
+    x, z = path[len(path)-1]
+    while x != end[0] or z != end[1]:
+        if x != end[0]:
+            x += 3 if x < end[0] else -3
+        else:
+            z += 3 if z < end[1] else -3
+        path.append([x, z])
+
+
+def conflicts(path, reserved, hold):
+    for other in reserved:
+        for k in range(1, max(len(path)+hold, len(other))):
+            i = clamp(k-hold, 0, len(path)-1)
+            j = min(k, len(other)-1)
+            if same(path[i], other[j]):
+                return True
+            if i and same(path[i-1], other[j]) and same(path[i], other[j-1]):
+                return True
+    return False
+
+
+def collection_routes(routes, selected, stations, supermarket, closed, earliest):
+    """Expand outdoor trips, then reserve the whole fleet including loading."""
+    paths = []
+    for i in range(len(routes)):
+        # Drop timing loops from the original A* legs before reserving anew.
+        original = []
+        leg = 0
+        for point in routes[i]:
+            for k in range(leg, len(original)):
+                if same(original[k], point):
+                    original = original[:k]
+                    break
+            original.append(point)
+            if same(point, [-27, -51]):
+                leg = len(original)-1
+        end = original[len(original)-1]
+        shop = supermarket and i == selected
+        path = [original[0]]
+        if shop:
+            # Reach Block 71 down the Block 67 side of the amphitheatre.
+            connect(path, [-57, -12])
+            connect(path, [-27, -12])
+            connect(path, [-27, 39])
+            connect(path, [-15, 39])
+        else:
+            for p in original:
+                if not same(p, path[len(path)-1]):
+                    path.append(p)
+                if same(p, [-27, -51]):
+                    break
+            connect(path, [-27, -45])
+        counters = STORE_STOPS if shop else MARKET_STOPS
+        stops = stations if i == selected else [[1], [0], [4]][i]
+        for index in stops:
+            connect(path, counters[index])
+            for tick in range(TRANSFER):
+                path.append(counters[index])
+        if shop:
+            connect(path, [-15, 63])
+            connect(path, [-12, 63])
+            connect(path, [-12, 39])
+            if end[1] != 39:
+                connect(path, [-27, 39])
+                connect(path, [-27, -12])
+                if end[1] == -51:
+                    if closed:
+                        connect(path, [-57, -12])
+                        connect(path, [-57, -51])
+                    else:
+                        connect(path, [-27, -51])
+            connect(path, end)
+        else:
+            connect(path, [9, -45])
+            connect(path, [9, -51])
+            if end[1] == -51:
+                connect(path, end)
+            else:
+                connect(path, [-27, -51])
+                past = False
+                for p in original:
+                    if past and not same(p, path[len(path)-1]):
+                        path.append(p)
+                    if same(p, [-27, -51]):
+                        past = True
+        paths.append(path)
+    # Prioritise the user's order, keeping late departures at their own bay.
+    reserved = []
+    priority = [selected, (selected+1)%3, (selected+2)%3]
+    # A closure makes Block 66 a through-route to 71. Reserve that dock last.
+    if closed:
+        for i in range(3):
+            if same(paths[i][len(paths[i])-1], [-39, -12]):
+                priority.remove(i)
+                priority.append(i)
+    for i in priority:
+        path = paths[i]
+        hold = max(0, earliest+1-len(path)) if i == selected else 0
+        while conflicts(path, reserved, hold):
+            hold += 1
+            if hold > 300:
+                raise ValueError("No collection slot")
+        prefix = [path[0] for k in range(hold)]
+        for p in path:
+            prefix.append(p)
+        paths[i] = prefix
+        reserved.append(paths[i])
+    return paths

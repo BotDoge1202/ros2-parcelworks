@@ -160,3 +160,12 @@ body:has(.expanded){overflow:hidden}
 .stage:has(canvas:not([hidden])) #activity{left:auto;right:10px;transform:none}
 @media(max-width:530px){#robots small{font-size:10px}#robots button{font-size:11px}#marketViews button{font-size:12px;padding-inline:7px}}
 .stage:has(#marketViews:not([hidden])) #activity{display:none}
+#stops{margin-top:14px;font-size:14px}
+#stops button{display:flex;width:100%;justify-content:space-between;align-items:center;text-align:left;padding:10px 12px;margin-top:6px}
+#stops small{display:block;font-weight:450;margin-top:3px}
+#stops b{color:#08644d;font-size:13px}
+#stops .loaded{background:#eff7ec}
+#stops .loaded b:before{content:'✓ '}
+#givingWay.loading{background:#0d4941;color:white}
+#givingWay.loading:before{content:"↓";color:#8df0ab}
+@media(max-width:540px){#marketViews button{padding:6px 5px;font-size:11px}#marketViews{gap:0}#givingWay{font-size:12px}}

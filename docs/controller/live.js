@@ -343,3 +343,158 @@ export var approach = function (bot) {
 	}
 	return bot.point (0) [0] < -(42);
 };
+export var MARKET_STOPS = [[-(18), -(45)], [-(12), -(45)], [-(6), -(45)], [0, -(45)], [6, -(45)]];
+export var STORE_STOPS = [[-(15), 48], [-(15), 54], [-(15), 60]];
+export var MARKET_ITEMS = [['rice'], ['toast', 'kopi'], ['eggs', 'kaya'], ['chicken'], ['milk', 'tofu', 'fish']];
+export var STORE_ITEMS = [MARKET_ITEMS [0], MARKET_ITEMS [2], MARKET_ITEMS [4]];
+export var TRANSFER = 4;
+export var connect = function (path, end) {
+	var __left0__ = path [len (path) - 1];
+	var x = __left0__ [0];
+	var z = __left0__ [1];
+	while (x != end [0] || z != end [1]) {
+		if (x != end [0]) {
+			x += (x < end [0] ? 3 : -(3));
+		}
+		else {
+			z += (z < end [1] ? 3 : -(3));
+		}
+		path.append ([x, z]);
+	}
+};
+export var conflicts = function (path, reserved, hold) {
+	for (var other of reserved) {
+		for (var k = 1; k < max (len (path) + hold, len (other)); k++) {
+			var i = clamp (k - hold, 0, len (path) - 1);
+			var j = min (k, len (other) - 1);
+			if (same (path [i], other [j])) {
+				return true;
+			}
+			if (i && same (path [i - 1], other [j]) && same (path [i], other [j - 1])) {
+				return true;
+			}
+		}
+	}
+	return false;
+};
+export var collection_routes = function (routes, selected, stations, supermarket, closed, earliest) {
+	var paths = [];
+	for (var i = 0; i < len (routes); i++) {
+		var original = [];
+		var leg = 0;
+		for (var point of routes [i]) {
+			for (var k = leg; k < len (original); k++) {
+				if (same (original [k], point)) {
+					var original = original.__getslice__ (null, k, 1);
+					break;
+				}
+			}
+			original.append (point);
+			if (same (point, [-(27), -(51)])) {
+				var leg = len (original) - 1;
+			}
+		}
+		var end = original [len (original) - 1];
+		var shop = supermarket && i == selected;
+		var path = [original [0]];
+		if (shop) {
+			connect (path, [-(57), -(12)]);
+			connect (path, [-(27), -(12)]);
+			connect (path, [-(27), 39]);
+			connect (path, [-(15), 39]);
+		}
+		else {
+			for (var p of original) {
+				if (!(same (p, path [len (path) - 1]))) {
+					path.append (p);
+				}
+				if (same (p, [-(27), -(51)])) {
+					break;
+				}
+			}
+			connect (path, [-(27), -(45)]);
+		}
+		var counters = (shop ? STORE_STOPS : MARKET_STOPS);
+		var stops = (i == selected ? stations : [[1], [0], [4]] [i]);
+		for (var index of stops) {
+			connect (path, counters [index]);
+			for (var tick = 0; tick < TRANSFER; tick++) {
+				path.append (counters [index]);
+			}
+		}
+		if (shop) {
+			connect (path, [-(15), 63]);
+			connect (path, [-(12), 63]);
+			connect (path, [-(12), 39]);
+			if (end [1] != 39) {
+				connect (path, [-(27), 39]);
+				connect (path, [-(27), -(12)]);
+				if (end [1] == -(51)) {
+					if (closed) {
+						connect (path, [-(57), -(12)]);
+						connect (path, [-(57), -(51)]);
+					}
+					else {
+						connect (path, [-(27), -(51)]);
+					}
+				}
+			}
+			connect (path, end);
+		}
+		else {
+			connect (path, [9, -(45)]);
+			connect (path, [9, -(51)]);
+			if (end [1] == -(51)) {
+				connect (path, end);
+			}
+			else {
+				connect (path, [-(27), -(51)]);
+				var past = false;
+				for (var p of original) {
+					if (past && !(same (p, path [len (path) - 1]))) {
+						path.append (p);
+					}
+					if (same (p, [-(27), -(51)])) {
+						var past = true;
+					}
+				}
+			}
+		}
+		paths.append (path);
+	}
+	var reserved = [];
+	var priority = [selected, __mod__ (selected + 1, 3), __mod__ (selected + 2, 3)];
+	if (closed) {
+		for (var i = 0; i < 3; i++) {
+			if (same (paths [i] [len (paths [i]) - 1], [-(39), -(12)])) {
+				priority.remove (i);
+				priority.append (i);
+			}
+		}
+	}
+	for (var i of priority) {
+		var path = paths [i];
+		var hold = (i == selected ? max (0, (earliest + 1) - len (path)) : 0);
+		while (conflicts (path, reserved, hold)) {
+			hold++;
+			if (hold > 300) {
+				var __except0__ = ValueError ('No collection slot');
+				__except0__.__cause__ = null;
+				throw __except0__;
+			}
+		}
+		var prefix = (function () {
+			var __accu0__ = [];
+			for (var k = 0; k < hold; k++) {
+				__accu0__.append (path [0]);
+			}
+			return __accu0__;
+		}) ();
+		for (var p of path) {
+			prefix.append (p);
+		}
+		paths [i] = prefix;
+		reserved.append (paths [i]);
+	}
+	return paths;
+};

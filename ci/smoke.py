@@ -106,8 +106,11 @@ def main():
         until(response.done, service)
         assert response.result().success and "walkway_closed=True" in response.result().message
         check(True)
-    until(lambda: positions[-1].poses[2].position.y == 4.5
-          and positions[-1].poses[2].position.x == 52.5, "last delivery")
+    until(lambda: all(len(snapshots["path/"+r].poses)==1 for r in ("A1","B2","C3"))
+          and all(p.position.x == x and p.position.y == y for p,(x,y) in zip(positions[-1].poses,
+                  [(73.5,94.5),(22.5,55.5),(52.5,4.5)])), "last delivery")
+    assert sum(p.poses[1].position.x == 43.5 and p.poses[1].position.y == 88.5
+               for p in positions) >= 16, "B2 should load rice inside the market"
     assert [(p.position.x, p.position.y) for p in positions[-1].poses] == [
         (73.5, 94.5), (22.5, 55.5), (52.5, 4.5)]
 
@@ -116,6 +119,14 @@ def main():
     check(True)
     until(lambda: len(positions) >= 10, "scheduled departure")
     assert all(p.poses[1].position.x == 1.5 for p in positions[-8:])
+    configure("meet_minutes", 0)
+    configure("fairprice", True)
+    configure("items", "kopi", valid=False)
+    configure("items", "rice,eggs")
+    for y in (-4.5, -10.5):
+        until(lambda: sum(p.poses[1].position.y == y and p.poses[1].position.x == 46.5
+                          for p in positions) >= 16, f"B2 loading inside FairPrice at {y}")
+    assert snapshots["map"].info.origin.position.y < 0
     print("Verified pedestrian passes, crowd toggle, routes, motion, walkway closure, reset, lobby arrivals and rescheduling")
     listener.destroy_node()
     rclpy.shutdown()

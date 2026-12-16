@@ -1,5 +1,5 @@
-import {products,basket,planFor,stage,money,clock} from './orders.mjs?v=8';
-import {sample,project,world,scenarioFor,advance,step,walkerPose} from './motion.mjs?v=9';
+import {canShop,products,basket,planFor,stage,money,clock} from './orders.mjs?v=10';
+import {sample,project,world,scenarioFor,advance,step,walkerPose} from './motion.mjs?v=10';
 
 const $=id=>document.getElementById(id);
 const newSeed=()=>crypto.getRandomValues(new Uint32Array(1))[0];
@@ -90,24 +90,30 @@ $('address').onchange=()=>{state.lobby=$('address').value;persist()};
 $('back').onclick=()=>show('store');
 $('review').onclick=()=>{
   if(!basket(state.cart).count)return;
-  $('receipt').innerHTML='<strong>'+block(state.lobby)+'</strong><p>'+handover(state.lobby)+' · From Blk 69 Market</p>'+bill(state);
+  const available=canShop(basket(state.cart));
+  $('source').options[1].disabled=!available;
+  $('source').value=available&&state.shop?'store':'market';
+  $('shopHint').textContent=available?'Simulated pickup locations and indoor layouts.':'Hawker meals and drinks are collected at Block 69 only.';
   $('slot').value=state.slot;$('works').checked=state.closed;
   show('checkout');quote();
 };
 function quote(){
+  state.shop=$('source').value==='store';
   state.slot=Number($('slot').value);state.closed=$('works').checked;persist();
   const {bag,trip,end}=planFor(state);
   const base=planFor({...state,closed:false});
   const delay=(end-base.end)*10;
   const extra=[Math.floor(delay/60)?Math.floor(delay/60)+' min':'',delay%60?(delay%60)+' sec':''].filter(Boolean).join(' ');
+  $('receipt').innerHTML='<strong>'+block(state.lobby)+'</strong><p>'+handover(state.lobby)+' · From '+(trip.shop?'Blk 71 FairPrice':'Blk 69 Market')+'</p>'+bill(state);
   $('quote').innerHTML='<strong>Estimated arrival · '+clock(end)+' · '+trip.metres+' m</strong>One robot · '+trip.name+' · '+weight(bag.grams)+' · '+descriptions[trip.name]+
+    '<div>Pickup · '+trip.stops.map(s=>s.name).join(' → ')+'</div>'+
     '<div>Arrival updates as the robot avoids pedestrians.</div>'+
     (state.closed?'<div>Walkway works · '+(delay>0?'Adds '+extra:'No extra wait')+'</div>':'');
 }
-$('slot').onchange=$('works').onchange=quote;
+$('source').onchange=$('slot').onchange=$('works').onchange=quote;
 $('place').onclick=()=>{
   if(state.active || page!=='checkout')return;
-  state.active={cart:state.cart,lobby:state.lobby,slot:state.slot,closed:state.closed,id:Date.now(),seed:newSeed(),tick:0};
+  state.active={cart:state.cart,shop:state.shop,lobby:state.lobby,slot:state.slot,closed:state.closed,id:Date.now(),seed:newSeed(),tick:0};
   state.cart={};persist();track();
 };
 
@@ -146,7 +152,7 @@ svg.onlostpointercapture=()=>{drag=null};
 function makeMap(view){
   svg.classList.toggle('closeup',!!replay);
   if(replay){
-    const [x,y]=project(-40.5,-51);
+    const [x,y]=project(...(replay.stop?[replay.stop.x,replay.stop.z]:[-40.5,-51]));
     svg.setAttribute('viewBox',[x-56,y-38.5,112,77].join(' '));
   }else positionMap();
   svg.querySelector('#deliveryLayer')?.remove();
@@ -154,11 +160,11 @@ function makeMap(view){
   const points=trip.path.map(cell=>project(...world(cell)).map(n=>n.toFixed(2)));
   mapPoints=points.map(p=>p.join(','));
   const end=points.at(-1).join(' ');
-  const start=points[trip.pickup].join(' ');
+  const markers=trip.stops.map((s,i)=>'<g transform="translate('+points[s.start].join(' ')+')"><circle r="9" fill="#114c41" stroke="white" stroke-width="2"/><text text-anchor="middle" y="4" font-size="11" font-weight="bold" fill="white">'+(i+1)+'</text></g>').join('');
   const poly=mapPoints.join(' ');
   $('gate').setAttribute('opacity',Number(run.closed));
   svg.insertAdjacentHTML('beforeend','<g id="deliveryLayer"><polyline points="'+poly+'" stroke="white" stroke-width="12" fill="none" stroke-linejoin="round"/><polyline points="'+poly+'" stroke="#0d7657" stroke-width="7" fill="none" stroke-linejoin="round"/><polyline id="covered" stroke="#89ab9c" stroke-width="7" fill="none" stroke-linejoin="round"/>'+
-    '<g transform="translate('+start+')"><circle r="14" fill="white" stroke="#095240" stroke-width="5"/><path d="M-6 -6h12V6H-6Z" fill="#095240"/></g>'+
+    markers+
     '<g transform="translate('+end+')"><circle r="17" fill="white"/><circle r="12" fill="#de5426"/><path d="M-6 0l6-6 6 6v6H-6Z" fill="white"/></g>'+
     '<g id="walkers" aria-hidden="true" fill="#cd6916" stroke="white" stroke-width="1.45">'+
     run.crowd.walkers.slice(0,40).map(()=>'<circle r="3.2"/>').join('')+'</g>'+
@@ -178,7 +184,7 @@ function updateMap(t,{trip,run}){
   $('pin').setAttribute('transform','translate('+x+' '+y+')'+(replay?' scale(.11)':''));
   $('covered').setAttribute('points',trip.frames.slice(0,-1).map(q=>project(q.x,q.z).join(',')).concat(x+','+y).join(' '));
 }
-const marketAngles={market:'Car park',hall:'Hawker centre',pickup:'Pickup'};
+const marketAngles={market:'Car park',hall:'Hawker centre',pickup:'Entrance',store:'FairPrice'};
 function present(){
   const order=state.active;
   if(!order)return;
@@ -188,18 +194,22 @@ function present(){
   crossingControls(order,view,t);
   const visible=mode==='street'||mode==='above'?run.trips.find(r=>r.name===focus):trip;
   const action=r=>sample(r,t).state;
+  const watchedFrame=sample(visible,t);
+  const loadingAt=visible.stops.find(s=>watchedFrame.progress>=s.start && watchedFrame.progress<s.finish);
   const waiting=action(visible);
   const note=(reason,r)=>reason==='pass'?
     ('Steering '+(sample(r,t).dir<0?'left':'right')+' around shopper'):
     reason==='pedestrian'?'Yielding to pedestrian':'Waiting for robot';
   $('givingWay').classList.toggle('passing',waiting==='pass'||waiting==='steer');
-  $('givingWay').hidden=!waiting || mode==='junction' || !!marketAngles[mode];
-  if(waiting)$('givingWay').textContent=note(waiting,visible);
+  $('givingWay').hidden=(!waiting&&!loadingAt) || mode==='junction' || !!marketAngles[mode];
+  $('givingWay').classList.toggle('loading',!!loadingAt);
+  if(loadingAt)$('givingWay').textContent='Loading · '+loadingAt.name;
+  else if(waiting)$('givingWay').textContent=note(waiting,visible);
   if(mode==='map')updateMap(t,view);
   else{
     engine.draw(t,run);
     const watched=run.trips.find(r=>r.name===focus);
-    const status=marketAngles[mode]?'Blk 69 · '+marketAngles[mode]:mode==='junction'?'Kallang Bahru × Geylang Bahru':
+    const status=mode==='store'?'Blk 71 · FairPrice':marketAngles[mode]?'Blk 69 · '+marketAngles[mode]:mode==='junction'?'Kallang Bahru × Geylang Bahru':
       focus+' · '+(watched===trip?'My order':'Neighbour')+' · Blk '+watched.lobby;
     if($('hud').textContent!==status)$('hud').textContent=status;
   }
@@ -208,19 +218,30 @@ function present(){
   if(replay)return;
   const n=stage(trip,t);
   const reason=action(trip);
-  const phase=reason?note(reason,trip):labels[n];
+  const progress=sample(trip,t).progress;
+  const nextStop=trip.stops.find(s=>progress<s.finish);
+  const collecting=nextStop&&progress>=nextStop.start;
+  const phase=reason?note(reason,trip):collecting?'Loading at '+nextStop.name:
+    nextStop&&progress>trip.hold?'Heading to '+nextStop.name:labels[n];
+  trip.stops.forEach((s,i)=>{
+    const item=$('stop'+i);
+    const status=progress>=s.finish?'Loaded · Replay':progress>=s.start?'Loading':'Watch';
+    if(item.textContent!==status)item.textContent=status;
+    item.closest('button').classList.toggle('loaded',progress>=s.finish);
+  });
   if($('phase').textContent!==phase){
     $('phase').textContent=phase;
     $('next').textContent=reason==='pass'?'Your robot is adjusting its path as people move.':
       reason==='pedestrian'?'Your robot will move once the pedestrian is clear.':
-      reason?'Your robot is waiting for the path ahead to clear.':prompts[n];
+      reason?'Your robot is waiting for the path ahead to clear.':
+      nextStop&&progress>trip.hold?nextStop.loads.join(' · '):n===2?'Your robot has collected every item.':prompts[n];
   }
   $('progress').firstElementChild.style.width=(trip.progress/(trip.path.length-1)*100)+'%';
   $('time').textContent=clock(Math.floor(t));
   $('eta').textContent=clock(end);
   $('etaLabel').textContent=n===4?'ARRIVED':('ETA · '+Math.max(1,Math.ceil((end-t)/6))+' MIN LEFT');
   $('collect').hidden=n!==4;
-  $('cancel').hidden=n>=2;
+  $('cancel').hidden=progress>=trip.stops[0].start;
   $('pause').disabled=$('skip').disabled=n===4;
   $('pause').textContent=n===4?'Arrived':paused?'Resume':'Pause';
   if(Math.floor(t)!==checkpoint){checkpoint=Math.floor(t);persist()}
@@ -228,11 +249,12 @@ function present(){
 // A replay has its own clock. The order and its receipt never rewind.
 let replay=null;
 function crossingControls(order,{run,trip},t){
+  $('challenge').hidden=trip.shop&&!replay;
   const started=run.approach!==null,done=trip.progress>=trip.pickup;
   const text=(id,s)=>{if($(id).textContent!==s)$(id).textContent=s};
-  text('challengeTitle',replay?'Crossing replay':done?'Replay the crossing':
+  text('challengeTitle',replay?replay.stop?.name||'Crossing replay':done?'Replay the crossing':
     run.side?'Shopper from the '+run.side:started?'Passing the market':'Send a shopper across');
-  text('challengeHint',replay?'Delivery paused · alternate crossing':done?'Try a different approach':
+  text('challengeHint',replay?replay.stop?'Pickup replay · delivery paused':'Delivery paused · alternate crossing':done?'Try a different approach':
     run.side?'Watch for the yellow cap':started?'Replay available after pickup':trip.name+' · Market approach');
   $('returnToOrder').hidden=!replay;
   $('directions').hidden=!!replay;
@@ -244,7 +266,7 @@ function crossingControls(order,{run,trip},t){
 function playClip(now){
   replay.tick=advance(replay.view,replay.tick+Math.max(0,Math.min(250,now-previous))/1000);
   previous=now;
-  if(replay.view.trip.progress>=replay.view.trip.pickup || replay.tick>=replay.start+10){endClip();return}
+  if(replay.stop ? replay.view.trip.progress>=replay.stop.finish+1 : replay.view.trip.progress>=replay.view.trip.pickup || replay.tick>=replay.start+10){endClip();return}
   present();frame=requestAnimationFrame(playClip);
 }
 function endClip(){
@@ -258,6 +280,32 @@ function endClip(){
   if(!paused)resume();
 }
 $('returnToOrder').onclick=endClip;
+$('stops').onclick=e=>{
+  const button=e.target.closest('button[data-stop]');
+  if(!button||replay)return;
+  const order=state.active, stop=delivery.trip.stops[+button.dataset.stop];
+  cancelAnimationFrame(frame);
+  // Include the threshold on the first visit, even when the basket skips aisle one.
+  const lead=stop===delivery.trip.stops[0]?(delivery.trip.shop?(stop.z-36)/3:(stop.x+27)/3+1):1;
+  const start=stop.start-lead;
+  if(delivery.trip.progress<stop.start)$('speed').value='1';
+  if(delivery.trip.progress<start){
+    while(!delivery.finished&&delivery.trip.progress<start&&delivery.run.control.frame<3200)step(delivery);
+    order.tick=advance(delivery,delivery.run.control.frame/delivery.trip.steps);
+    persist();resume();
+  }else if(delivery.trip.progress>=stop.start){
+    const view=scenarioFor(order,order.crossing);
+    while(!view.finished&&view.trip.progress<start&&view.run.control.frame<3200)step(view);
+    replay={view,tick:advance(view,view.run.control.frame/view.trip.steps),stop,focus};
+    for(const id of ['pause','speed','skip','collect','cancel'])$(id).disabled=true;
+    previous=performance.now();
+    frame=requestAnimationFrame(playClip);
+  }else resume();
+  focus=delivery.trip.name;
+  if(replay)makeMap(replay.view);
+  $('mapPanel').scrollIntoView({block:'start'});
+  camera('street');
+};
 $('directions').onclick=e=>{
   const side=e.target.dataset.side;
   if(!side||replay)return;
@@ -315,7 +363,9 @@ function track(){
   $('bill').innerHTML=bill(order);
   $('to').textContent=block(order.lobby)+' · '+handover(order.lobby);
   const others=delivery.run.trips.filter(r=>r!==delivery.trip).map(r=>r.name).join(' and ');
-  $('assignment').innerHTML='<strong>'+focus+' carries your entire order · '+weight(delivery.bag.grams)+'</strong>'+descriptions[focus]+'<br>'+delivery.trip.metres+' m planned from market'+(order.closed?' · Market walkway closed':'')+
+  $('stops').innerHTML='<strong>'+(delivery.trip.shop?'FairPrice · Blk 71':'Market · Blk 69')+'</strong>'+
+    delivery.trip.stops.map((s,i)=>'<button data-stop="'+i+'"><span>'+(i+1)+' · '+s.name+'<small>'+s.loads.join(' · ')+'</small></span><b id="stop'+i+'">Watch</b></button>').join('');
+  $('assignment').innerHTML='<strong>'+focus+' carries your entire order · '+weight(delivery.bag.grams)+'</strong>'+descriptions[focus]+'<br>'+delivery.trip.metres+' m from final pickup'+(order.closed?' · Market walkway closed':'')+
     '<small>'+others+' are delivering separate orders to neighbours.</small>';
   $('robots').innerHTML=[delivery.trip,...delivery.run.trips.filter(r=>r!==delivery.trip)].map(r=>
     '<button data-robot="'+r.name+'"><b>'+r.name+(r===delivery.trip?' · My order':' · Neighbour')+'</b><small>Blk '+r.lobby+' · '+(r===delivery.trip?weight(delivery.bag.grams):{A1:'Pantry',B2:'Bulk',C3:'Chilled'}[r.name])+'</small></button>').join('');
@@ -323,6 +373,7 @@ function track(){
   show('tracking');$('recenter').onclick();makeMap(delivery);camera('map');resume();
 }
 
+$('placeLink').dataset.market=$('placeLink').href;
 let desired='map';
 async function camera(next){
   desired=next;
@@ -330,17 +381,21 @@ async function camera(next){
     if(loading)return;
     loading=true;$('followBtn').textContent='Loading…';
     try{
-      const {mountEstate}=await import('./estate.js?v=9');
+      const {mountEstate}=await import('./estate.js?v=10');
       if(!state.active || desired==='map')return;
       engine=mountEstate($('estate'),delivery.run,unavailable,JSON.parse($('geometry').textContent));
-    }catch{unavailable();return}
+    }catch(error){console.error('Could not load estate',error);unavailable();return}
     finally{loading=false;$('followBtn').textContent='Follow in 3D'}
   }
   mode=desired;
+  if(engine)$('fallback').hidden=true;
   const flat=mode==='map';
   $('zoom').hidden=$('compass').hidden=!flat||!!replay;
   svg.style.display=flat?'block':'none';
   $('estate').hidden=$('hud').hidden=$('robots').hidden=$('aboveBtn').hidden=$('junctionBtn').hidden=flat;
+  $('placeLink').href=mode==='store'||(!marketAngles[mode]&&delivery.trip.shop)
+    ?'https://www.google.com/maps/search/?api=1&query=FairPrice+71+Kallang+Bahru+Singapore'
+    :$('placeLink').dataset.market;
   $('marketBtn').setAttribute('aria-pressed',!!marketAngles[mode]);
   $('marketViews').hidden=!marketAngles[mode];
   for(const b of $('marketViews').children)b.setAttribute('aria-pressed',b.dataset.view===mode);
@@ -366,7 +421,7 @@ $('robots').onclick=e=>{
 };
 $('mapBtn').onclick=()=>{focus=delivery.trip.name;camera('map')};
 $('followBtn').onclick=()=>{focus=delivery.trip.name;camera('street')};
-$('marketBtn').onclick=()=>camera('market');
+$('marketBtn').onclick=()=>camera(delivery.trip.shop?'store':'market');
 $('marketViews').onclick=e=>{if(e.target.dataset.view)camera(e.target.dataset.view)};
 $('junctionBtn').onclick=()=>camera('junction');
 $('aboveBtn').onclick=()=>camera('above');
@@ -399,7 +454,7 @@ $('collect').onclick=()=>{
   show('complete');
 };
 $('historyBtn').onclick=()=>{
-  $('past').innerHTML=(state.active?'<p>Current order · Blk '+state.active.lobby+' · '+labels[stage(delivery.trip,state.active.tick)]+'</p>':'')+
+  $('past').innerHTML=(state.active?'<p>Current order · Blk '+state.active.lobby+' · '+$('phase').textContent+'</p>':'')+
     (state.orders.length?state.orders.map((o,i)=>'<div class="historic"><b>Collected · Blk '+o.lobby+' · #'+String(o.id).slice(-6)+'</b>'+bill(o)+(!state.active?'<button data-reorder="'+i+'">Reorder</button>':'')+'</div>').join(''):'<p>No past deliveries on this device yet.</p>');
   $('history').showModal();
 };
@@ -408,7 +463,7 @@ $('past').onclick=e=>{
   if(e.target.dataset.reorder===undefined||state.active)return;
   const o=state.orders[Number(e.target.dataset.reorder)];
   if(basket(state.cart).count&&!window.confirm('Replace the current basket with this order?'))return;
-  state.cart={...o.cart};state.lobby=o.lobby;category='All';
+  state.shop=!!o.shop;state.cart={...o.cart};state.lobby=o.lobby;category='All';
   $('history').close();show('store');
 };
 if(state.active)track();

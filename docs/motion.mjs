@@ -1,6 +1,6 @@
-import {Controller,Crowd,STEPS,approach} from './controller/live.js?v=8';
-import {walks} from './walks.mjs?v=8';
-import {planFor} from './orders.mjs?v=8';
+import {Controller,Crowd,STEPS,approach} from './controller/live.js?v=10';
+import {walks} from './walks.mjs?v=10';
+import {planFor} from './orders.mjs?v=10';
 
 // Local metres along the two main streets. The tracking map rotates to true north.
 export const world = ([x,y]) => [3*x-60,42-3*y];
@@ -26,7 +26,7 @@ export function scenarioFor(order,side){
     r.progress=0;
     r.steps=STEPS;
     r.frames=[{x:paths[i][0][0],z:paths[i][0][1],distance:0,state:'',loaded:false,
-      angle:heading(paths[i][0],paths[i][r.hold+1]),index:0,lateral:0}];
+      angle:heading(paths[i][0],paths[i][r.hold+1]),index:0,lateral:0,progress:0}];
   });
   run.walkers=[];
   observe(run);
@@ -69,10 +69,10 @@ export function step(view){
     const loaded=b.index>=r.pickup&&!b.done();
     if(loaded && !prev.loaded)r.atMarket=b.distance;
     if(b.done())r.metres=Math.round((b.distance-r.atMarket)*10)/10;
-    r.progress=b.index+(b.moving?control.frame%STEPS/STEPS:0);
+    r.progress=b.index+((b.moving||(!b.wait&&b.index>=r.hold&&!b.done()))?control.frame%STEPS/STEPS:0);
     const forward=Math.abs(x-prev.x)>Math.abs(z-prev.z)?x-prev.x:prev.z-z;
     r.frames.push({x,z,distance:b.distance,angle,state:b.state,loaded,
-      index:b.index,lateral:b.lateral,dir:(b.target||b.lateral)*Math.sign(forward)});
+      index:b.index,progress:r.progress,lateral:b.lateral,dir:(b.target||b.lateral)*Math.sign(forward)});
   }
   view.end=trip.path.length-1+trip.bot.extra;
   view.finished=trip.bot.done();
@@ -90,7 +90,7 @@ export function sample(trip,time){
   const last=trip.frames.length-1,t=Math.min(last,Math.max(0,time*STEPS));
   const i=Math.floor(t), f=t-i;
   const a=trip.frames[i],b=trip.frames[Math.min(i+1,last)];
-  return {...a,x:blend(a.x,b.x,f),z:blend(a.z,b.z,f),
+  return {...a,progress:blend(a.progress,b.progress,f),x:blend(a.x,b.x,f),z:blend(a.z,b.z,f),
     angle:turn(a.angle,b.angle,f),distance:blend(a.distance,b.distance,f)};
 }
 

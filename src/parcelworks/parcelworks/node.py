@@ -12,8 +12,18 @@ from std_srvs.srv import SetBool, Trigger
 
 from .demo import CLASSES, LOBBIES, METRES, ROBOTS, SLOTS, scenario
 from .avoidance import ros_xy, world
-from .live import STEPS, Controller, Crowd, approach
+from .live import MARKET_ITEMS, STORE_ITEMS, STEPS, Controller, Crowd, approach, collection_routes
 from .pedestrians import PEOPLE
+
+
+def pickup_indices(items, store):
+    groups = STORE_ITEMS if store else MARKET_ITEMS
+    requested = {key.strip() for key in items.split(",")}
+    if not requested.issubset(set().union(*groups)):
+        raise ValueError("Unknown item or unavailable at this location")
+    if requested.intersection(MARKET_ITEMS[4]) and requested.intersection({"kopi", "toast", "chicken"}):
+        raise ValueError("Separate hot food and chilled groceries")
+    return [i for i, group in enumerate(groups) if requested.intersection(group)]
 
 
 def pose(point, angle=0.0):
@@ -40,6 +50,8 @@ class Fleet(Node):
         self.declare_parameter("service", "B2")
         self.declare_parameter("pedestrians", True)
         self.declare_parameter("seed", 0)
+        self.declare_parameter("fairprice", False)
+        self.declare_parameter("items", "auto")
         self.add_on_set_parameters_callback(self.validate)
         self.add_post_set_parameters_callback(self.replan)
         self.closed = False
@@ -54,10 +66,18 @@ class Fleet(Node):
                 return SetParametersResult(successful=False, reason="Choose A1, B2 or C3")
             if p.name == "meet_minutes" and p.value not in SLOTS:
                 return SetParametersResult(successful=False, reason="Choose 0, 10 or 15 minutes")
+        changes = {p.name: p.value for p in parameters}
+        items = changes.get("items", self.get_parameter("items").value)
+        store = changes.get("fairprice", self.get_parameter("fairprice").value)
+        if items != "auto":
+            try:
+                pickup_indices(items, store)
+            except ValueError as error:
+                return SetParametersResult(successful=False, reason=str(error))
         return SetParametersResult(successful=True)
 
     def replan(self, parameters):
-        if any(p.name in ("meet_minutes", "lobby", "service", "pedestrians", "seed") for p in parameters):
+        if any(p.name in ("meet_minutes", "lobby", "service", "pedestrians", "seed", "fairprice", "items") for p in parameters):
             self.restart(self.closed)
 
     def restart(self, closed):
@@ -70,7 +90,14 @@ class Fleet(Node):
         self.seed = self.get_parameter("seed").value or randbelow(2147483646)
         lines = PEOPLE if self.get_parameter("pedestrians").value else ()
         self.crowd = Crowd(lines, self.seed)
-        self.control = Controller([[world(p) for p in t.path] for t in trips])
+        self.store = self.get_parameter("fairprice").value
+        counters = [0, 0, 2] if self.store else [1, 0, 4]
+        items = self.get_parameter("items").value
+        stops = [counters[self.selected]] if items == "auto" else pickup_indices(items, self.store)
+        routes = collection_routes([[world(p) for p in t.path] for t in trips],
+                                   self.selected, stops, self.store,
+                                   closed, self.get_parameter("meet_minutes").value * 6)
+        self.control = Controller(routes)
         self.headings = [0.0 for _ in trips]
         self.crossing = 0
         self.passed_market = False
@@ -81,8 +108,13 @@ class Fleet(Node):
         grid.info.width, grid.info.height = floor.width, floor.height
         grid.info.resolution = float(METRES)
         grid.info.origin.orientation.w = 1.0
-        grid.data = [0 if floor.free((x, y)) else 100
-                     for y in range(floor.height) for x in range(floor.width)]
+        # Extend the south edge to include the store without shifting map poses.
+        extra = 8 if self.store else 0
+        grid.info.height += extra
+        grid.info.origin.position.y = float(-extra * METRES)
+        used = {((x+60)//3, (42-z)//3) for path in routes for x, z in path}
+        grid.data = [0 if floor.free((x, y)) or (x, y) in used else 100
+                     for y in range(-extra, floor.height) for x in range(floor.width)]
         self.grid_pub.publish(grid)
         self.publish(grid.header)
         result = f"walkway_closed={closed} seed={self.seed}"
@@ -90,6 +122,10 @@ class Fleet(Node):
         return result
 
     def add_crossing(self, request, response):
+        if self.store:
+            response.message = "The supermarket trip bypasses the market crossing."
+            response.success = False
+            return response
         if not self.crowd.walkers or self.passed_market or self.crossing:
             response.message = "No crossing available. Enable pedestrians and request before the market."
             response.success = False

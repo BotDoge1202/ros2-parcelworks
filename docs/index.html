@@ -6,7 +6,7 @@
 <title>Parcelworks · Geylang Bahru Market</title>
 <meta name="theme-color" content="#08644d">
 <meta name="description" content="Order a local favourite from a simulated Geylang Bahru market and follow your ROS 2 delivery robot on the map or in 3D.">
-<link rel="stylesheet" href="app.css?v=9">
+<link rel="stylesheet" href="app.css?v=10">
 </head>
 <body>
 <header><div class="wrap bar">
@@ -18,9 +18,9 @@
 <div id="store">
 <section class="browse">
 <div class="banner">
-<div><small>GEYLANG BAHRU &nbsp; / &nbsp; BLK 69</small>
+<div><small>GEYLANG BAHRU &nbsp; / &nbsp; BLK 69 + 71</small>
 <h1>Market run<span>.</span></h1>
-<p>From your neighbourhood stalls <br>to your block by robot.</p></div>
+<p>From market stalls or FairPrice <br>to your block by robot.</p></div>
 </div>
 <div class="line head"><h2>Stall picks</h2><span id="count"></span></div>
 <nav id="categories" aria-label="Filter market"></nav>
@@ -40,6 +40,8 @@
 <button class="plain" id="back">← Edit basket</button>
 <h1>Review order</h1>
 <div id="receipt"></div>
+<label>Pick up from<select id="source"><option value="market">Geylang Bahru Market · Blk 69</option><option value="store">NTUC FairPrice · Blk 71</option></select></label>
+<p id="shopHint" class="hint"></p>
 <label>Earliest collection<select id="slot"><option value="0">As soon as possible</option><option value="10">From 6:40 pm</option><option value="15">From 6:45 pm</option></select></label>
 <label class="check"><input type="checkbox" id="works">Simulate a walkway closure beside the amphitheatre</label>
 <div class="quote" id="quote" aria-live="polite"></div>
@@ -51,7 +53,7 @@
 <div class="layout">
 <div class="panel map" id="mapPanel">
 <div class="line cam"><div class="row">
-<button id="mapBtn" aria-pressed="true">Map</button><button id="followBtn" aria-pressed="false">Follow in 3D</button><button id="marketBtn" aria-pressed="false">Market 3D</button><button id="aboveBtn" aria-pressed="false" hidden>Overhead</button><button id="junctionBtn" aria-pressed="false" hidden>Junction</button></div>
+<button id="mapBtn" aria-pressed="true">Map</button><button id="followBtn" aria-pressed="false">Follow in 3D</button><button id="marketBtn" aria-pressed="false">Shops 3D</button><button id="aboveBtn" aria-pressed="false" hidden>Overhead</button><button id="junctionBtn" aria-pressed="false" hidden>Junction</button></div>
 <button id="expand" aria-label="Expand view">⛶</button></div>
 <div class="line" id="challenge">
 <div class="row">
@@ -639,13 +641,13 @@
 <span id="compass" aria-hidden="true">▲ N</span>
 <canvas hidden id="estate" aria-label="3D delivery in Geylang Bahru. Drag to orbit."></canvas>
 <span id="activity"></span>
-<div id="marketViews" hidden role="group" aria-label="Market views">
-<button data-view="market">Car park</button><button data-view="hall">Hawker centre</button><button data-view="pickup">Pickup</button>
+<div id="marketViews" hidden role="group" aria-label="Shop views">
+<button data-view="market">Car park</button><button data-view="hall">Hawker centre</button><button data-view="pickup">Entrance</button><button data-view="store">FairPrice</button>
 </div>
 <span id="givingWay" hidden></span>
 <span class="hud" id="hud" hidden></span>
 </div>
-<div class="credits"><span><i></i> Approx. shelter</span><a href="https://www.google.com/maps/search/?api=1&amp;query=Geylang+Bahru+Market+and+Food+Centre+69+Singapore" target="_blank" rel="noreferrer">Google Maps ↗</a><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap contributors</a></div>
+<div class="credits"><span><i></i> Approx. shelter</span><a id="placeLink" href="https://www.google.com/maps/search/?api=1&amp;query=Geylang+Bahru+Market+and+Food+Centre+69+Singapore" target="_blank" rel="noreferrer">Google Maps ↗</a><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap contributors</a></div>
 <div class="row" id="robots" hidden></div>
 <div class="line controls">
 <button id="pause">Pause</button><span id="time"></span>
@@ -660,6 +662,7 @@
 <div id="progress"><i></i></div>
 <h3 id="phase" aria-live="polite"></h3>
 <p id="next"></p>
+<div id="stops"></div>
 <div id="assignment"></div>
 <details><summary>Order details</summary><div id="bill"></div></details>
 <button class="primary" id="collect" hidden>Collect order</button>
@@ -671,5 +674,5 @@
 <dialog id="history"><div class="line"><h2>My orders</h2><button id="closeHistory" aria-label="Close orders">✕</button></div><div id="past"></div></dialog>
 <dialog id="confirm"><h2>Cancel this order?</h2><p>The robot will stop. Your items will go back in your basket.</p><div class="row"><button id="keep">Keep tracking</button><button class="primary" id="yes">Cancel order</button></div></dialog>
 <div id="toast" role="status" hidden></div>
-<script type="module" src="app.js?v=9"></script>
+<script type="module" src="app.js?v=10"></script>
 </body></html>

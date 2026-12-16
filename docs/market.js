@@ -66,6 +66,7 @@ export function buildMarket(m,{box,pole,crown,local,sign,paint,panel}){
     for(let i=0;i<=posts;i++){
       const x=(i/posts-.5)*(len-.64);
       if(door!==null && Math.abs(x-door)<4.9)continue;
+      if((len===m.width && Math.abs(x+9.3)<1.3) || (len===m.length && Math.abs(x+39.5)<1.4))continue;
       pole(x,1.64,-.18,.112,3.27,white);
       pole(x,.25,-.18,.139,.46,0x485862);
       box(x,3.08,-.7,.15,.18,3.4,white,.1);
@@ -161,14 +162,14 @@ export function buildMarket(m,{box,pole,crown,local,sign,paint,panel}){
       // Stalls face the perimeter dining aisles and the central aisle.
       for(const outside of [true,false]){
         for(let j=0;j<19;j++){
-          if(j===4||j===11||j===12)continue;
+          if(j<2||j===4||j===11||j===12)continue;
           local(side*(outside?10:6.1),(j-9)*4.3,side*(outside?1:-1)*pi/2,
             ()=>counter((j+(side>0?2:0)+(outside?3:0))%8));
         }
       }
       for(let j=-10;j<=10;j++){
         const z=j*3.7;
-        if(Math.abs(z-m.front)<2.6||Math.abs(z-m.side)<2.6)continue;
+        if(z< -33||Math.abs(z-m.front)<2.6||Math.abs(z-m.side)<2.6)continue;
         dining(side*19.7,z,10+j);
         if(side>0||Math.abs(z+24.2)>3.2)dining(side*15.8,z,11+j);
         dining(side*2.58,z,12+j);
@@ -177,6 +178,7 @@ export function buildMarket(m,{box,pole,crown,local,sign,paint,panel}){
         const z=j*4.2;
         box(0,5.47,z,m.width,.32,.23,white);
         for(const x of [side*11.9,side*20.9]){
+          if(z< -35)continue;
           box(x,2.77,z,.3,5.54,.3,white);
           for(const y of [.6,1.72])box(x,y,z,.31,.46,.31,red);
           box(x,.25,z,.33,.48,.33,0x677179);

@@ -1,6 +1,6 @@
 import * as T from './vendor/three.module.min.js';
 import {lanesFor,traffic,trafficLight} from './street.mjs?v=8';
-import {walkerPose} from './motion.mjs?v=9';
+import {walkerPose} from './motion.mjs?v=10';
 
 const PI=Math.PI, tau=2*PI;
 const ink=0x183141, cream=0xfff7e6;
