@@ -17,6 +17,7 @@ export function scenarioFor(order,side){
   const paths=run.trips.map(r=>r.path.map(world));
   run.control=Controller(paths);
   run.crowd=Crowd(walks,order.seed);
+  run.rice=order.cart.rice??0;
   run.side=side;
   run.turns=0;
   run.approach=null;

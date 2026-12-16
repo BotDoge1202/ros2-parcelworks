@@ -6,7 +6,7 @@
 <title>Parcelworks · Geylang Bahru Market</title>
 <meta name="theme-color" content="#08644d">
 <meta name="description" content="Order a local favourite from a simulated Geylang Bahru market and follow your ROS 2 delivery robot on the map or in 3D.">
-<link rel="stylesheet" href="app.css?v=8">
+<link rel="stylesheet" href="app.css?v=9">
 </head>
 <body>
 <header><div class="wrap bar">
@@ -51,7 +51,7 @@
 <div class="layout">
 <div class="panel map" id="mapPanel">
 <div class="line cam"><div class="row">
-<button id="mapBtn" aria-pressed="true">Map</button><button id="followBtn" aria-pressed="false">Follow in 3D</button><button id="aboveBtn" aria-pressed="false" hidden>Overhead</button><button id="junctionBtn" aria-pressed="false" hidden>Junction</button></div>
+<button id="mapBtn" aria-pressed="true">Map</button><button id="followBtn" aria-pressed="false">Follow in 3D</button><button id="marketBtn" aria-pressed="false">Market 3D</button><button id="aboveBtn" aria-pressed="false" hidden>Overhead</button><button id="junctionBtn" aria-pressed="false" hidden>Junction</button></div>
 <button id="expand" aria-label="Expand view">⛶</button></div>
 <div class="line" id="challenge">
 <div class="row">
@@ -71,10 +71,13 @@
 <span id="compass" aria-hidden="true">▲ N</span>
 <canvas hidden id="estate" aria-label="3D delivery in Geylang Bahru. Drag to orbit."></canvas>
 <span id="activity"></span>
+<div id="marketViews" hidden role="group" aria-label="Market views">
+<button data-view="market">Car park</button><button data-view="hall">Hawker centre</button><button data-view="pickup">Pickup</button>
+</div>
 <span id="givingWay" hidden></span>
 <span class="hud" id="hud" hidden></span>
 </div>
-<div class="credits"><span><i></i> Approx. shelter</span><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap contributors</a></div>
+<div class="credits"><span><i></i> Approx. shelter</span><a href="https://www.google.com/maps/search/?api=1&amp;query=Geylang+Bahru+Market+and+Food+Centre+69+Singapore" target="_blank" rel="noreferrer">Google Maps ↗</a><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap contributors</a></div>
 <div class="row" id="robots" hidden></div>
 <div class="line controls">
 <button id="pause">Pause</button><span id="time"></span>
@@ -100,5 +103,5 @@
 <dialog id="history"><div class="line"><h2>My orders</h2><button id="closeHistory" aria-label="Close orders">✕</button></div><div id="past"></div></dialog>
 <dialog id="confirm"><h2>Cancel this order?</h2><p>The robot will stop. Your items will go back in your basket.</p><div class="row"><button id="keep">Keep tracking</button><button class="primary" id="yes">Cancel order</button></div></dialog>
 <div id="toast" role="status" hidden></div>
-<script type="module" src="app.js?v=8"></script>
+<script type="module" src="app.js?v=9"></script>
 </body></html>

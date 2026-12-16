@@ -1,5 +1,5 @@
 import {products,basket,planFor,stage,money,clock} from './orders.mjs?v=8';
-import {sample,project,world,scenarioFor,advance,step,walkerPose} from './motion.mjs?v=8';
+import {sample,project,world,scenarioFor,advance,step,walkerPose} from './motion.mjs?v=9';
 
 const $=id=>document.getElementById(id);
 const newSeed=()=>crypto.getRandomValues(new Uint32Array(1))[0];
@@ -100,7 +100,7 @@ function quote(){
   const base=planFor({...state,closed:false});
   const delay=(end-base.end)*10;
   const extra=[Math.floor(delay/60)?Math.floor(delay/60)+' min':'',delay%60?(delay%60)+' sec':''].filter(Boolean).join(' ');
-  $('quote').innerHTML='<strong>Estimated arrival · '+clock(end)+' · '+trip.metres+' m</strong>'+trip.name+' · '+weight(bag.grams)+' · '+descriptions[trip.name]+
+  $('quote').innerHTML='<strong>Estimated arrival · '+clock(end)+' · '+trip.metres+' m</strong>One robot · '+trip.name+' · '+weight(bag.grams)+' · '+descriptions[trip.name]+
     '<div>Arrival updates as the robot avoids pedestrians.</div>'+
     (state.closed?'<div>Walkway works · '+(delay>0?'Adds '+extra:'No extra wait')+'</div>':'');
 }
@@ -178,6 +178,7 @@ function updateMap(t,{trip,run}){
   $('pin').setAttribute('transform','translate('+x+' '+y+')'+(replay?' scale(.11)':''));
   $('covered').setAttribute('points',trip.frames.slice(0,-1).map(q=>project(q.x,q.z).join(',')).concat(x+','+y).join(' '));
 }
+const marketAngles={market:'Car park',hall:'Hawker centre',pickup:'Pickup'};
 function present(){
   const order=state.active;
   if(!order)return;
@@ -192,14 +193,14 @@ function present(){
     ('Steering '+(sample(r,t).dir<0?'left':'right')+' around shopper'):
     reason==='pedestrian'?'Yielding to pedestrian':'Waiting for robot';
   $('givingWay').classList.toggle('passing',waiting==='pass'||waiting==='steer');
-  $('givingWay').hidden=!waiting || mode==='junction';
+  $('givingWay').hidden=!waiting || mode==='junction' || !!marketAngles[mode];
   if(waiting)$('givingWay').textContent=note(waiting,visible);
   if(mode==='map')updateMap(t,view);
   else{
     engine.draw(t,run);
     const watched=run.trips.find(r=>r.name===focus);
-    const status=mode==='junction'?'Kallang Bahru × Geylang Bahru':
-      focus+' · Blk '+watched.lobby+(waiting?'':' · '+labels[stage(watched,t)]);
+    const status=marketAngles[mode]?'Blk 69 · '+marketAngles[mode]:mode==='junction'?'Kallang Bahru × Geylang Bahru':
+      focus+' · '+(watched===trip?'My order':'Neighbour')+' · Blk '+watched.lobby;
     if($('hud').textContent!==status)$('hud').textContent=status;
   }
   const activity=run.walkers.length+' people · '+run.turns+' direction change'+(run.turns===1?'':'s');
@@ -278,7 +279,7 @@ $('directions').onclick=e=>{
   focus=view.trip.name;
   makeMap(view);
   if(replay && !$('mapPanel').classList.contains('expanded'))$('mapPanel').scrollIntoView({block:'start'});
-  camera(mode==='junction'?'street':mode);
+  camera(mode==='junction'||marketAngles[mode]?'street':mode);
 };
 function animate(now){
   if(!state.active || paused)return;
@@ -313,8 +314,11 @@ function track(){
   $('number').textContent='#'+String(order.id).slice(-6);
   $('bill').innerHTML=bill(order);
   $('to').textContent=block(order.lobby)+' · '+handover(order.lobby);
-  $('assignment').innerHTML='<strong>Robot '+focus+' · '+weight(delivery.bag.grams)+'</strong>'+descriptions[focus]+'<br>'+delivery.trip.metres+' m planned from market'+(order.closed?' · Market walkway closed':'');
-  $('robots').innerHTML=delivery.run.trips.map(trip=>'<button data-robot="'+trip.name+'">'+trip.name+(trip.name===focus?' · My order':' · Blk '+trip.lobby)+'</button>').join('');
+  const others=delivery.run.trips.filter(r=>r!==delivery.trip).map(r=>r.name).join(' and ');
+  $('assignment').innerHTML='<strong>'+focus+' carries your entire order · '+weight(delivery.bag.grams)+'</strong>'+descriptions[focus]+'<br>'+delivery.trip.metres+' m planned from market'+(order.closed?' · Market walkway closed':'')+
+    '<small>'+others+' are delivering separate orders to neighbours.</small>';
+  $('robots').innerHTML=[delivery.trip,...delivery.run.trips.filter(r=>r!==delivery.trip)].map(r=>
+    '<button data-robot="'+r.name+'"><b>'+r.name+(r===delivery.trip?' · My order':' · Neighbour')+'</b><small>Blk '+r.lobby+' · '+(r===delivery.trip?weight(delivery.bag.grams):{A1:'Pantry',B2:'Bulk',C3:'Chilled'}[r.name])+'</small></button>').join('');
   $('fallback').hidden=true;
   show('tracking');$('recenter').onclick();makeMap(delivery);camera('map');resume();
 }
@@ -326,17 +330,20 @@ async function camera(next){
     if(loading)return;
     loading=true;$('followBtn').textContent='Loading…';
     try{
-      const {mountEstate}=await import('./estate.js?v=8');
+      const {mountEstate}=await import('./estate.js?v=9');
       if(!state.active || desired==='map')return;
       engine=mountEstate($('estate'),delivery.run,unavailable,JSON.parse($('geometry').textContent));
     }catch{unavailable();return}
     finally{loading=false;$('followBtn').textContent='Follow in 3D'}
   }
-  mode=next;
+  mode=desired;
   const flat=mode==='map';
   $('zoom').hidden=$('compass').hidden=!flat||!!replay;
   svg.style.display=flat?'block':'none';
   $('estate').hidden=$('hud').hidden=$('robots').hidden=$('aboveBtn').hidden=$('junctionBtn').hidden=flat;
+  $('marketBtn').setAttribute('aria-pressed',!!marketAngles[mode]);
+  $('marketViews').hidden=!marketAngles[mode];
+  for(const b of $('marketViews').children)b.setAttribute('aria-pressed',b.dataset.view===mode);
   $('mapBtn').setAttribute('aria-pressed',flat);
   $('followBtn').setAttribute('aria-pressed',mode==='street');
   $('junctionBtn').setAttribute('aria-pressed',mode==='junction');
@@ -351,9 +358,16 @@ function unavailable(){
   $('fallback').textContent='3D needs WebGL 2. You can keep following your robot on this map.';
   camera('map');
 }
-$('robots').onclick=e=>{if(e.target.dataset.robot){focus=e.target.dataset.robot;camera(mode==='junction'?'street':mode)}};
+$('robots').onclick=e=>{
+  const button=e.target.closest('button[data-robot]');
+  if(!button)return;
+  focus=button.dataset.robot;
+  camera(mode==='above'?'above':'street');
+};
 $('mapBtn').onclick=()=>{focus=delivery.trip.name;camera('map')};
-$('followBtn').onclick=()=>camera('street');
+$('followBtn').onclick=()=>{focus=delivery.trip.name;camera('street')};
+$('marketBtn').onclick=()=>camera('market');
+$('marketViews').onclick=e=>{if(e.target.dataset.view)camera(e.target.dataset.view)};
 $('junctionBtn').onclick=()=>camera('junction');
 $('aboveBtn').onclick=()=>camera('above');
 function expand(on){

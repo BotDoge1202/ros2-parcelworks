@@ -1,8 +1,9 @@
 // Georeferenced district in local metres. Geometry © OpenStreetMap contributors, ODbL.
-import {neighbourhood} from './neighbours.js?v=8';
+import {buildMarket} from './market.js?v=9';
+import {neighbourhood} from './neighbours.js?v=9';
 import * as T from './vendor/three.module.min.js';
 import { RoundedBoxGeometry } from './vendor/RoundedBoxGeometry.js';
-import { sample, world, passing } from './motion.mjs?v=8';
+import { sample, world, passing } from './motion.mjs?v=9';
 
 const PI = Math.PI, TAU = 2*PI;
 const clamp = T.MathUtils.clamp;
@@ -172,7 +173,7 @@ function district(scene,geo) {
   const shopNames=['KOPI  •  TEH','FRESH FRUIT','BAKERY','PROVISION SHOP','NOODLES','KAYA TOAST'];
   const shopColors=['#19716a','#9d392c','#ca6c31','#275684','#aa4937','#407c63'];
   const shops=shopNames.map((n,i)=>panel(n,shopColors[i],'#fff7df',7));
-  function stalls(x,z,yaw,len,food=false){
+  function stalls(x,z,yaw,len){
     local(x,z,yaw,()=>{
       const count=Math.floor(len/5.5), span=len/count;
       for(let k=0;k<count;k++){
@@ -184,8 +185,8 @@ function district(scene,geo) {
         sign(shops[idx],u,2.91,.63,span-.14,.63);
         box(u,2.47,.43,span-.48,.05,.16,0xfff4bc);
         box(u+span/2,1.84,.29,.25,3.68,.64,ivory);
-        box(u,3.42,.67,span+.03,.13,1.42,food?0x983932:0x4285ab,.11);
-        if(k%3===1 && !food){
+        box(u,3.42,.67,span+.03,.13,1.42,0x4285ab,.11);
+        if(k%3===1){
           for(let j=-6;j<=6;j++)box(u+j*.35,1.31,.28,.32,2.29,.045,0x79909a);
           continue;
         }
@@ -270,27 +271,7 @@ function district(scene,geo) {
   }
   // Two shop units left open at the dispatch bays along Block 67.
   sign(panel('67   •   KALLANG BAHRU','#075967','#ffffff',7),-60.81,3.12,-32,6.1,.78,PI/2);
-  // Block 69, open stalls, louvres, stepped metal roof and coloured fascia.
-  box(-.2,.01,-5.6,44.4,.14,85.4,0xe5dfc9);
-  box(-.2,3.89,-5.6,44.7,.33,85.7,ivory);
-  for(let i=0;i<4;i++){
-    const x=-16.8+11*i;
-    for(const d of [-1,1])box(x+d*2.75,6.32,-5.6,5.74,.24,85.7,0xd8dbd5,0,0,-d*.23);
-    box(x,6.98,-5.6,.5,.16,85.7,0xb3bbb8);
-    box(x,1.47,-5.6,7,2.84,72,0x4b5550);
-  }
-  const stripes=[0xaf2d29,0xe84928,0xf59921,0xf2ba36,0x91776a,0x623b40,0xe75c27,0xfaedc3];
-  for(const [x,z,r,w] of [[-22.5,-5.6,-PI/2,85.2],[22,-5.6,PI/2,85.2],[-.25,-48.25,PI,44.4],[-.25,37.1,0,44.4]]){
-    local(x,z,r,()=>{
-      for(let j=-w/2;j<w/2;j+=.61)box(j,4.93,0,.56,2.15,.24,
-        j<-w*.14?stripes[Math.floor(rand()*stripes.length)]:0xbd3730);
-      for(let j=0;j<4;j++)box(0,5.9+j*.14,0,w,.069,.32,0x5d6666);
-      sign(panel('GEYLANG BAHRU MARKET & FOOD CENTRE','#b6362b','#fff9e5',12),w*.13,4.86,.143,Math.min(w*.61,25),1.69);
-      sign(panel('69','#a72f21','#fff8dc',1.35),-w*.36,4.86,.16,2.6,1.95);
-      stalls(0,-1.54,0,w-.7,true);
-      for(let j=-w/2+.25;j<w/2;j+=4)box(j,1.9,0,.28,3.8,.36,ivory);
-    });
-  }
+  buildMarket(geo.market,{box,pole,crown,local,sign,paint,panel});
   // Pave the planner's passing bays and keep canopy columns outside them.
   for(const [x,z,u,v,signs] of geo.bays)segment([x,z],[u,v],len=>{
     for(const side of signs){
@@ -420,7 +401,30 @@ function robot(t) {
       p.scale.set(.5,1.48,.48);p.rotation.z=(k-2.5)*.44;
     }
   }
-  return {rig,parcel,wheels};
+  const sacks=new T.Group();
+  if(t.name!=='C3'){
+    const graphic=paint(256,256,(c,w,h)=>{
+      c.fillStyle='#fff6dd';c.fillRect(0,0,w,h);
+      c.fillStyle='#ac3327';c.fillRect(0,0,w,44);c.fillRect(0,h-46,w,46);
+      c.textAlign='center';c.fillStyle='#fff';c.font='bold 34px Arial';
+      c.fillText('JASMINE',128,34);c.fillText('5 kg',128,244);
+      c.fillStyle='#8e221a';c.font='bold 70px Arial';c.fillText('RICE',128,135);
+      c.fillStyle='#186247';c.font='bold 37px sans-serif';c.fillText('香米',128,185);
+    });
+    const label=new T.MeshBasicMaterial({map:graphic});
+    for(let i=0;i<3;i++){
+      const bag=new T.Group();sacks.add(bag);
+      box(0,0,0,.344,.52,.232,0xf7eed6,.072,bag);
+      box(0,.257,0,.321,.034,.04,0xae3628,.012,bag);
+      for(const side of [-1,1]){
+        const tag=new T.Mesh(new T.PlaneGeometry(.255,.37),label);
+        tag.position.set(0,0,side*.118);tag.rotation.y=side<0?PI:0;
+        bag.add(tag);
+      }
+    }
+    rig.add(sacks);
+  }
+  return {rig,parcel,wheels,sacks};
 }
 
 // There is no second simulation. The timeline drives every object, including during scrubs.
@@ -508,9 +512,15 @@ export function mountEstate(canvas, initialRun, onLost, geo) {
     let target;
     run.trips.forEach((trip,i)=>{
       const p=sample(trip,t);
-      const {rig,parcel,wheels}=actors[i];
+      const {rig,parcel,wheels,sacks}=actors[i];
       rig.position.set(p.x,.018,p.z);rig.rotation.y=p.angle;
-      parcel.visible=p.loaded;
+      const rice=trip.name===run.service && trip.name!=='C3'?run.rice:0;
+      parcel.visible=p.loaded && !rice;
+      sacks.visible=p.loaded && rice>0;
+      if(sacks.visible)sacks.children.forEach((bag,j)=>{
+        bag.visible=j<rice;
+        bag.position.set(j===2||rice===1?0:j===0?-.187:.187,1.55,j===2?.2:-.15);
+      });
       for(const wheel of wheels)wheel.rotation.x=p.distance/.23;
       if(trip===selected)target=p;
     });
@@ -519,7 +529,10 @@ export function mountEstate(canvas, initialRun, onLost, geo) {
     const passingNow=passing(selected,t);
     const i=Math.min(target.index,selected.path.length-2);
     const [ax,az]=world(selected.path[i]), [bx,bz]=world(selected.path[i+1]);
-    const a=(passingNow?Math.atan2(bx-ax,bz-az):angle)+azimuth;
+    // Look diagonally into the corner at pickup, easing between the two paths.
+    const corner=clamp(1-Math.hypot(x+27,z+51)/6,0,1);
+    const bearing=passingNow?Math.atan2(bx-ax,bz-az):angle;
+    const a=bearing+azimuth+(PI/4-bearing)*corner*corner*(3-2*corner);
     // Orbit close to the robot at street height. The overhead view clears the roofs.
     routeMat.depthTest=mode!=='above';
     routeMat.transparent=mode==='above';
@@ -532,7 +545,19 @@ export function mountEstate(canvas, initialRun, onLost, geo) {
     locator.position.set(x,labels.visible?1:.055,z);
     locator.material.depthTest=!labels.visible;
     locator.scale.setScalar(labels.visible?2.8*zoom:1.2+.08*Math.sin(t*5));
-    if(mode==='junction'){
+    if(mode==='market'){
+      const z=geo.market.centre[1]+geo.market.front;
+      const distance=clamp(12.6*zoom,7.8,15);
+      camera.position.set(22+Math.cos(azimuth)*distance,2.22,z+Math.sin(azimuth)*distance);
+      camera.lookAt(22,4.15,z);
+    }else if(mode==='hall'){
+      camera.position.set(-.27,1.64,9);
+      camera.lookAt(-.27+Math.sin(azimuth)*10,1.93+(zoom-1)*4,9-10*Math.cos(azimuth));
+    }else if(mode==='pickup'){
+      const d=clamp(13*zoom,8,16);
+      camera.position.set(-25-d*Math.cos(azimuth),4.46,-43-d*Math.sin(azimuth));
+      camera.lookAt(-25,2.2,-43);
+    }else if(mode==='junction'){
       const distance=29*zoom;
       camera.position.set(95+Math.sin(azimuth)*distance,13*zoom,111+Math.cos(azimuth)*distance);
       camera.lookAt(95,1,111);
@@ -557,8 +582,8 @@ export function mountEstate(canvas, initialRun, onLost, geo) {
         }
       }
       camera.position.set(x+dx*radius,.98+4.25*Math.sin(pitch),z+dz*radius);
-      const lead=1.12*Math.cos(pitch);
-      camera.lookAt(x+lead*Math.sin(a),1.04,z+lead*Math.cos(a));
+      const lead=1.12*Math.cos(pitch)+corner*1.4;
+      camera.lookAt(x+lead*Math.sin(a),1.04+corner*1.31,z+lead*Math.cos(a));
     }
     sky.position.copy(camera.position);
     renderer.render(scene,camera);
@@ -578,6 +603,8 @@ export function mountEstate(canvas, initialRun, onLost, geo) {
   canvas.addEventListener('pointermove',e=>{
     if(!drag||drag.id!==e.pointerId)return;
     azimuth=drag.azimuth-(e.clientX-drag.x)*.009;
+    if(mode==='market')azimuth=clamp(azimuth,-1.12,1.12);
+    if(mode==='pickup')azimuth=clamp(azimuth,.72,1.04);
     if(mode==='street')elevation=clamp(drag.elevation+(e.clientY-drag.y)*.006,.14,.49);
     else zoom=clamp(drag.zoom+(e.clientY-drag.y)*.005,.66,1.9);
     render();
@@ -587,7 +614,9 @@ export function mountEstate(canvas, initialRun, onLost, geo) {
   return {
     draw(value,next){run=next;t=value;render()},
     focus(name,style){
-      mode=style;active=name;azimuth=mode==='street' ? .07 : mode==='junction' ? .8 : -geo.degrees*PI/180;elevation=.32;zoom=1;
+      mode=style;active=name;
+      azimuth=({street:.07,junction:.8,market:.064,hall:-.44,pickup:.92})[mode]??-geo.degrees*PI/180;
+      elevation=.32;zoom=1;
       render();
     },
     show(visible){enabled=visible;if(visible)resize()},

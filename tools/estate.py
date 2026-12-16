@@ -11,6 +11,15 @@ GEO = json.loads(Path(__file__).with_name("geylang-bahru.json").read_text(encodi
 GEO["features"].append(dict(kind="road", name="Kallang Bahru", simulated=True,
                             p=[[101.79, 105.11], [125, 102.5], [161, 102.8],
                                [231, 104.1], [256, 104.7]]))
+# Both renderers share the measured Block 69 frontage and bearing.
+# Door positions and individual parking spaces are estimates.
+outline = next(f["p"] for f in GEO["features"] if f.get("number") == "69")
+centre = [sum(axis)/4 for axis in zip(*outline[:4])]
+bearing = math.atan2(outline[1][1]-outline[0][1], outline[1][0]-outline[0][0])
+GEO["market"] = dict(centre=centre, bearing=bearing, width=math.dist(*outline[:2]),
+                     length=math.dist(*outline[1:3]), front=13.7, side=-33,
+                     parking=[-17, -14.4, -11.8, -9.2, -6.6, -4, -1.4, 1.2,
+                              3.8, 12.4, 15, 17.6, 20.2])
 # Illustrative canopies. OSM footways give centre lines, not engineering roof outlines.
 GEO["canopies"] = [[-57, -48, -57, -17], [-54, -12, -30, -12],
                    [-27, -46, -27, -24], [-27, -24, -27, -16], [-27, -9, -27, 35],
@@ -65,13 +74,24 @@ def render(preview=False):
             roof = "#efe2c6"
         add(f'<polygon transform="translate(.6 1.7)" points="{pts(w["p"])}" fill="#9eafa9"/>')
         add(f'<polygon points="{pts(w["p"])}" fill="{roof}" stroke="#b6c6c8" stroke-width=".65"/>')
+    m = GEO["market"]
+    cx, cz = m["centre"]
+    half = m["width"]/2
+    add(f'<g transform="translate({cx} {cz}) rotate({math.degrees(bearing)})">')
+    for side in (-1, 1):
+        z = m["front"] if side == 1 else m["side"]
+        add(f'<rect x="{side*half-1.8}" y="{z-5}" width="3.6" height="10" fill="#bb432d"/>')
+    add('</g>')
+    for z in m["parking"]:
+        add(f'<rect x="23.3" y="{z-1.22}" width="4.7" height="2.44" fill="#bbbdb6" stroke="white" stroke-width=".34"/>')
+    add('<path d="M23 6.9H29M23 8.4H29M23 9.9H29" stroke="#eeac41" stroke-width=".8"/>')
     add('<circle cx="-41" cy="-33" r="9.8" fill="none" stroke="#d7be94" stroke-width="2"/>')
     for x,y,a,b in GEO["canopies"]:
         add(f'<path d="M{x} {y}L{a} {b}" stroke="#4c969e" stroke-width="2.4" stroke-dasharray="1.8 2.5"/>')
     add('</g>')
     for x, y, label, angle, size in [(94, 13, "Geylang Bahru", 58.2, 18), (0, 110, "Kallang Bahru", -31.8, 18),
                                     (60, 56, "GB Point", -31.8, 14), (51,-21,"70",-31.8,16),
-                                    (-68,-60,"67",-31.8,17), (-46,-129,"61",-31.8,16),
+                                    (45,13,"P",0,14), (-68,-60,"67",-31.8,17), (-46,-129,"61",-31.8,16),
                                     (-151, 61, "65A", -31.8, 15)]:
         a,b=point(x,y)
         if 12 < b < 516:
@@ -79,7 +99,7 @@ def render(preview=False):
     for x,y,label in [(-40,27,"66"), (-10,-71,"68"), (14,63,"71")]:
         a,b=point(x,y)
         add(f'<g transform="translate({a} {b})"><rect x="-25" y="-15" width="50" height="30" rx="10" fill="#fff" stroke="#bcced1"/><text text-anchor="middle" y="7" font-size="21" font-weight="bold" fill="#243e4d">{label}</text></g>')
-    add('''<g transform="translate(381 251) rotate(-31.8)" text-anchor="middle" font-weight="bold">
+    add('''<g transform="translate(367 251) rotate(-31.8)" text-anchor="middle" font-weight="bold">
 <rect x="-42" y="-28" width="84" height="56" rx="11" fill="#b94722"/><text y="-4" fill="white" font-size="22">69</text><text y="16" fill="white" font-size="17">Market</text></g>''')
     x,y=point(*GEO["closure"])
     add(f'<g id="gate" transform="translate({x} {y})" opacity="0"><circle r="13" fill="#b32e18" stroke="white" stroke-width="3"/><path d="M-6 0H6" stroke="white" stroke-width="4"/></g>')

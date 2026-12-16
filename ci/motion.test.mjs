@@ -10,6 +10,30 @@ import { walks } from "../docs/walks.mjs";
 const html = readFileSync(new URL("../docs/index.html", import.meta.url), "utf8");
 const geo=JSON.parse(html.match(/<script type="application\/json" id="geometry">(.*)<\/script>/)[1]);
 
+test("Two bags use one B2 and the other deliveries serve different blocks",()=>{
+  for(const lobby of ["66","68","71"]){
+    const {trip,run,bag}=scenarioFor({cart:{rice:2},closed:false,slot:0,lobby,seed:111});
+    assert.equal(bag.grams,10000);
+    assert.equal(trip.name,"B2");
+    assert.equal(run.rice,2);
+    assert.equal(run.service,trip.name);
+    assert.deepEqual(run.trips.filter(r=>r.lobby===lobby),[trip]);
+    assert.equal(new Set(run.trips.map(r=>r.lobby)).size,3);
+  }
+});
+
+test("The market fits the mapped corners and the parking bays clear the entrance",()=>{
+  const {centre:[x,z],bearing,width,length,front,parking}=geo.market;
+  const footprint=geo.features.find(f=>f.number==="69").p;
+  for(const [u,v] of footprint){
+    const a=(u-x)*Math.cos(bearing)+(v-z)*Math.sin(bearing);
+    const b=(v-z)*Math.cos(bearing)-(u-x)*Math.sin(bearing);
+    assert.ok(Math.abs(Math.abs(a)-width/2)<.3);
+    assert.ok(Math.abs(Math.abs(b)-length/2)<.3);
+  }
+  for(const bay of parking)assert.ok(Math.abs(bay-z-front)>2.8);
+});
+
 const orders=[];
 for(const closed of [false,true])for(const lobby of ["66","68","71"])
   for(const slot of [0,10,15])for(const cart of [{rice:1},{rice:2},{milk:1}])

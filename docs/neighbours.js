@@ -1,6 +1,6 @@
 import * as T from './vendor/three.module.min.js';
 import {lanesFor,traffic,trafficLight} from './street.mjs?v=8';
-import {walkerPose} from './motion.mjs?v=8';
+import {walkerPose} from './motion.mjs?v=9';
 
 const PI=Math.PI, tau=2*PI;
 const ink=0x183141, cream=0xfff7e6;
@@ -46,8 +46,11 @@ export function neighbourhood(scene,geo,panel){
     oval(x,(y+ey)/2,(z+ez)/2,r,Math.hypot(dy,dz)+.073,r,c,Math.atan2(dz,dy));
   }
   function walker(w,t){
-    const p=walkerPose(w,t),i=w.id;
-    const top=w.once?0xffb01f:shirts[i%shirts.length],tone=skin[i%skin.length];
+    const p=walkerPose(w,t);
+    person(p,w.id,w.once);
+  }
+  function person(p,i,extra){
+    const top=extra?0xffb01f:shirts[i%shirts.length],tone=skin[i%skin.length];
     const bottom=[0x354259,0x36607a,0x423b3a,0x8e755a][i%4];
     const hair=[0x30251d,0x47302a,0x201c1b,0x665346,0xc4bca8][i%5];
     const scale=.91+(i*7%11)*.013;
@@ -63,7 +66,7 @@ export function neighbourhood(scene,geo,panel){
     oval(0,1.67+bob,-.004,.343,.277,.34,hair);
     oval(.068,1.73+bob,.114,.21,.102,.14,hair,0,0,-.2);
     if(i%3===1)oval(0,1.43+bob,-.117,.19,.39,.14,hair,-.25);
-    if(w.once||i%6===0){
+    if(extra||i%6===0){
       oval(0,1.743+bob,.02,.37,.18,.366,top);
       oval(0,1.71+bob,.209,.31,.035,.25,top);
     }
@@ -86,7 +89,7 @@ export function neighbourhood(scene,geo,panel){
       limb(arm,1.305+bob,0,1.054+bob,hand*.63,.148,top);
       limb(arm,1.055+bob,hand*.63,.826+bob,.067+hand,.093,tone);
       oval(arm,.804+bob,.074+hand,.096,.127,.097,tone);
-      if((w.once||i%3===0) && side>0){
+      if((extra||i%3===0) && side>0){
         box(.302,.546+bob,.067+hand,.145,.354,.323,0xeec38f);
         for(const edge of [-1,1])box(.293,.751+bob,.067+hand+edge*.09,.021,.143,.024,0x935e3a);
         oval(.31,.74+bob,hand,.107,.16,.15,0x528141);
@@ -152,7 +155,19 @@ export function neighbourhood(scene,geo,panel){
   return (t,run)=>{
     for(const g of groups)g.count=0;
     for(const w of run.walkers)walker(w,run.fraction);
+    // Background patrons stay entirely inside the hall, separate from the
+    // pavement crowd sensed by the delivery controller.
+    for(let i=0;i<6;i++){
+      const distance=t*(.8+.06*i)+i*11;
+      const phase=distance%76;
+      const z=-31+Math.min(phase,76-phase);
+      person({x:i%2?.54:-.97,z,angle:phase>38?PI:0,stride:distance,walking:1},i+43,false);
+    }
     for(const car of traffic(lanes,t))vehicle(car);
+    for(const [i,z] of geo.market.parking.entries()){
+      if(i===2||i===10)continue;
+      vehicle({x:25.56,z,angle:i%3?PI/2:-PI/2,color:[0,4,1,5,3,4,0,1,4,3,5,0,4][i],travelled:0});
+    }
     signals(t);
     for(const g of groups){
       g.instanceMatrix.needsUpdate=true;

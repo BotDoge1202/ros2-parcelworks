@@ -124,8 +124,8 @@ body:has(.expanded){overflow:hidden}
 .credits{display:flex;justify-content:space-between;align-items:center;gap:4px;padding:6px 12px;font-size:12px;color:#42635e;background:#f6faf7}
 .credits a{color:inherit}
 .credits i{display:inline-block;width:16px;border-top:3px dotted #4c969e;vertical-align:middle}
-.map:has(canvas:not([hidden])) .credits span{visibility:hidden}
-@media(max-width:520px){.credits{font-size:10px;padding:5px 7px}#zoom button{height:30px;width:30px}}
+.map:has(canvas:not([hidden])) .credits span{display:none}
+@media(max-width:520px){.credits{font-size:10px;padding:5px 7px;flex-wrap:wrap}#zoom button{height:30px;width:30px}}
 #givingWay{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);padding:8px 13px;border-radius:18px;color:#593009;background:#ffedbd;box-shadow:0 2px 12px #44240333;white-space:nowrap;font-size:13px;font-weight:750;pointer-events:none}
 #givingWay:before{content:"Ⅱ";margin-right:8px;color:#945510}
 .cam .row{flex-wrap:wrap}
@@ -150,3 +150,13 @@ body:has(.expanded){overflow:hidden}
 #activity{position:absolute;top:10px;left:50%;transform:translateX(-50%);font-size:12px;color:#effff7;background:#0c3432de;box-shadow:0 2px 9px #15281920;border-radius:16px;padding:6px 10px;white-space:nowrap;pointer-events:none;font-weight:650}
 #activity:before{content:"";display:inline-block;background:#6bf3b1;width:7px;height:7px;border-radius:50%;margin-right:6px}
 @media(max-width:1170px){#activity{top:45px;font-size:11px;padding:4px 8px}}
+#marketViews{position:absolute;left:50%;transform:translateX(-50%);bottom:12px;display:flex;padding:4px;gap:3px;white-space:nowrap;background:#fff;border-radius:14px;box-shadow:0 4px 18px #0c252448}
+#marketViews button{padding:6px 10px;min-height:34px;font-size:13px;border:0}
+#marketViews button[aria-pressed=true]{background:#09684f;color:white}
+#robots{flex-wrap:wrap}
+#robots button{display:grid;text-align:left;flex:1;line-height:1.35}
+#robots small{font-weight:500;opacity:.9;font-size:12px}
+#assignment small{display:block;margin-top:6px;font-size:13px;line-height:1.4}
+.stage:has(canvas:not([hidden])) #activity{left:auto;right:10px;transform:none}
+@media(max-width:530px){#robots small{font-size:10px}#robots button{font-size:11px}#marketViews button{font-size:12px;padding-inline:7px}}
+.stage:has(#marketViews:not([hidden])) #activity{display:none}
